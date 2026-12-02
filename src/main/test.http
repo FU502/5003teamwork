@@ -1,0 +1,11 @@
+### 用户注册
+POST http://localhost:8080/api/register/UserRegister
+Content-Type: application/json
+
+{"phone": 13800138000, "password": "123456"}
+
+### 用户登录
+POST http://localhost:8080/api/login/UserLogin
+Content-Type: application/json
+
+{"phone": 13800138000, "password": "123456"}

@@ -26,6 +26,8 @@ public class Rider {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    private String password;
+
     @Column(name = "position_id", nullable = false)
     private Long positionId;
 }
