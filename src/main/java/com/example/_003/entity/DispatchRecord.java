@@ -12,30 +12,24 @@ public class DispatchRecord {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "order_id", nullable = false)
-    private Long orderId;
-
-    @Column(name = "rider_id")
+    @Column(name = "rider_id", nullable = false)
     private Long riderId;
 
-    private String result;
+    // 🔥 新增：使用字符串记录这批运输的所有 orderId，用逗号分隔 (例如 "1,2,3")
+    @Column(name = "orders", length = 1000)
+    private String orders;
 
-    private String reason;
+    @Column(name = "start_position")
+    private Long startPosition;
+
+    @Column(name = "end_position")
+    private Long endPosition;
+
+    private String status; // DISPATCHED, PICKED_UP, COMPLETED
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "finish_time")
     private LocalDateTime finishTime;
-
-    private String route;
-
-    @Column(name = "nf_route")
-    private String nfRoute;
-
-    @Column(name = "current_position")
-    private Long currentPosition;
-
-    @Column(name = "next_position")
-    private Long nextPosition;
 }

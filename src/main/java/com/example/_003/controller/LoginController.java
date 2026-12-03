@@ -1,6 +1,7 @@
 package com.example._003.controller;
 
 import com.example._003.dto.LoginRequest;
+import com.example._003.dto.LoginResponse;
 import lombok.RequiredArgsConstructor;
 import org.aspectj.lang.annotation.DeclareError;
 import org.springframework.web.bind.annotation.*;
@@ -17,12 +18,12 @@ public class LoginController {
     private final LoginService loginService;
 
     @PostMapping("/UserLogin")
-    public String userLogin(@RequestBody LoginRequest loginRequest){
+    public LoginResponse userLogin(@RequestBody LoginRequest loginRequest){
         return loginService.userLogin(loginRequest.getPhone(),loginRequest.getPassword());
     }
 
     @PostMapping("/RiderLogin")
-    public String riderLogin(@RequestBody LoginRequest loginRequest){
+    public LoginResponse riderLogin(@RequestBody LoginRequest loginRequest){
         return loginService.riderLogin(loginRequest.getPhone(),loginRequest.getPassword());
     }
 }

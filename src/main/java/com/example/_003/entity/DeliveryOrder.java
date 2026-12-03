@@ -13,14 +13,12 @@ public class DeliveryOrder {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "order_no", unique = true, nullable = false)
-    private String orderNo;
-
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
     @Column(name = "business_type", nullable = false)
     private String businessType;
+//    type = 0 正常运送， type = 1 跑腿
 
     @Column(name = "pickup_address", nullable = false)
     private String pickupAddress;
@@ -34,23 +32,30 @@ public class DeliveryOrder {
     @Column(name = "weight_kg", precision = 8, scale = 2)
     private BigDecimal weightKg;
 
+//  '订单状态：PENDING待接单/PICKED_UP已取货/DELIVERED已送达/CANCELLED已取消',
     private String status;
-
+//  初始为-1
     @Column(name = "rider_id")
     private Long riderId;
-
-    @Column(name = "dispatch_status")
-    private String dispatchStatus;
-
+    //  初始费用 = 所需站点数量*20
     @Column(name = "expected_fee", precision = 10, scale = 2)
     private BigDecimal expectedFee;
 
-    @Column(name = "matched_at")
-    private LocalDateTime matchedAt;
-
+//  订单创建时间
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    private String route;
+
+    @Column(name = "nf_route")
+    private String nfRoute;
+
+    @Column(name = "current_position")
+    private Long currentPosition;
+
+    @Column(name = "next_position")
+    private Long nextPosition;
 }
