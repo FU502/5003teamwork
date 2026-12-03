@@ -1,62 +1,59 @@
 package com.example._003.utils;
 
+import com.example._003.configure.AccountPrincipal;
+import com.example._003.configure.AccountPrincipal.Role;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Date;
 
 @Component
 public class JwtUtil {
+    private static final String ISSUER = "5003teamwork";
+    private static final Duration LIFETIME = Duration.ofHours(24);
+    private final SecretKey key;
 
-    // 密钥（必须至少 32 个字符，否则 HMAC-SHA256 会报错）
-    private static final String SECRET_STRING = "YourSuperSecretKeyForJwtTokenMustBeLongEnough123456!";
-    private final SecretKey key = Keys.hmacShaKeyFor(SECRET_STRING.getBytes());
+    public JwtUtil(@Value("${app.jwt.secret}") String secret) {
+        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < 32) {
+            throw new IllegalArgumentException("JWT_SECRET must be at least 32 bytes");
+        }
+        key = Keys.hmacShaKeyFor(bytes);
+    }
 
-    // 过期时间：24小时（毫秒）
-    private static final long EXPIRATION_TIME = 86400000;
-
-    /**
-     * 生成 Token
-     */
-    public String generateToken(String phone) {
+    public String generateToken(AccountPrincipal account) {
+        Instant now = Instant.now();
         return Jwts.builder()
-                .subject(phone) // 主题，一般存用户唯一标识
-                .issuedAt(new Date()) // 签发时间
-                .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME)) // 过期时间
-                .signWith(key) // 签名
+                .issuer(ISSUER)
+                .subject(account.role().name() + ":" + account.id())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(LIFETIME)))
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 
-    /**
-     * 解析 Token 获取 Claims
-     */
-    public Claims extractClaims(String token) {
-        return Jwts.parser()
+    public AccountPrincipal parseToken(String token) {
+        Claims claims = Jwts.parser()
                 .verifyWith(key)
+                .requireIssuer(ISSUER)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-    }
-
-    /**
-     * 验证 Token 是否有效
-     */
-    public boolean validateToken(String token) {
-        try {
-            extractClaims(token);
-            return true;
-        } catch (Exception e) {
-            return false;
+        String subject = claims.getSubject();
+        if (subject == null || claims.getExpiration() == null) {
+            throw new IllegalArgumentException("Missing token claims");
         }
-    }
-
-    /**
-     * 从 Token 中获取手机号（用户名）
-     */
-    public String getPhoneFromToken(String token) {
-        return extractClaims(token).getSubject();
+        String[] parts = subject.split(":", -1);
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("Invalid token subject");
+        }
+        return new AccountPrincipal(Long.parseLong(parts[1]), Role.valueOf(parts[0]));
     }
 }

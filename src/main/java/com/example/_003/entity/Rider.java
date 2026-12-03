@@ -1,7 +1,9 @@
 package com.example._003.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.ToString;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -26,6 +28,9 @@ public class Rider {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    @JsonIgnore
+    @ToString.Exclude
+    @Column(nullable = false, length = 100)
     private String password;
 
     @Column(name = "position_id", nullable = false)

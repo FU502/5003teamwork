@@ -21,9 +21,6 @@ public class RegisterController {
         // 直接调用，如果报错，全局异常处理器会自动捕获并返回统一格式
         AppUser user = registerService.registerUser(req);
 
-        // 为了安全，不要把密码密文传给前端
-        user.setPassword(null);
-
         return Result.success(user);
     }
 
@@ -33,7 +30,6 @@ public class RegisterController {
         Rider rider = registerService.registerRider(req);
 
         // 为了安全，不要把密码密文传给前端
-        rider.setPassword(null);
 
         return Result.success(rider);
     }

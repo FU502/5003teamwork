@@ -34,7 +34,7 @@ public class DeliveryOrder {
 
 //  '订单状态：PENDING待接单/PICKED_UP已取货/DELIVERED已送达/CANCELLED已取消',
     private String status;
-//  初始为-1
+//  未分配时为空
     @Column(name = "rider_id")
     private Long riderId;
     //  初始费用 = 所需站点数量*20
@@ -48,9 +48,10 @@ public class DeliveryOrder {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(length = 1000)
     private String route;
 
-    @Column(name = "nf_route")
+    @Column(name = "nf_route", length = 1000)
     private String nfRoute;
 
     @Column(name = "current_position")

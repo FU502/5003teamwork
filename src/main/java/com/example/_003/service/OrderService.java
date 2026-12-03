@@ -4,8 +4,10 @@ import com.example._003.dto.CreateOrderRequest;
 import com.example._003.entity.*;
 import com.example._003.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -51,7 +53,6 @@ public class OrderService {
 
         // 4. 状态与骑手信息
         deliveryOrder.setStatus("PENDING");
-        deliveryOrder.setRiderId(-1L);
 
         // 5. 时间信息
         deliveryOrder.setCreatedAt(LocalDateTime.now());
@@ -353,7 +354,7 @@ public class OrderService {
                 order.setCurrentPosition(order.getNextPosition());
                 order.setNextPosition(Long.parseLong(newNfRoute.toString().split("-")[0]));
                 order.setStatus("PENDING"); // 回到待接单池
-                order.setRiderId(-1L);
+                order.setRiderId(null);
             }
             order.setUpdatedAt(LocalDateTime.now());
         }
@@ -373,10 +374,12 @@ public class OrderService {
      * 根据行程 ID 完成送达
      */
     @Transactional
-    public String deliverByDispatchId(Long dispatchId) {
-        // 1. 找到这个行程
+    public String deliverByDispatchId(Long dispatchId, long riderId) {
         DispatchRecord record = dispatchRepo.findById(dispatchId)
-                .orElseThrow(() -> new RuntimeException("行程记录不存在"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "行程记录不存在"));
+        if (!Objects.equals(record.getRiderId(), riderId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无法操作其他骑手的行程");
+        }
 
         if ("COMPLETED".equals(record.getStatus())) {
             throw new RuntimeException("该行程已完成，请勿重复操作");

@@ -1,6 +1,7 @@
 package com.example._003.configure;
 
 import com.example._003.utils.JwtUtil;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,12 +9,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Collections;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -33,14 +35,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7);
 
             // 3. 校验 Token
-            if (jwtUtil.validateToken(token)) {
-                String phone = jwtUtil.getPhoneFromToken(token);
-
-                // 4. 将用户身份存入 Spring Security 上下文（表示该请求已认证）
+            try {
+                AccountPrincipal account = jwtUtil.parseToken(token);
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                        phone, null, Collections.emptyList());
+                        account, null, List.of(new SimpleGrantedAuthority("ROLE_" + account.role())));
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
+            } catch (JwtException | IllegalArgumentException invalidToken) {
+                SecurityContextHolder.clearContext();
             }
         }
 
