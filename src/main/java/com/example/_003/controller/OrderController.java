@@ -1,5 +1,6 @@
 package com.example._003.controller;
 
+import com.example._003.dto.CreateOrderRequest;
 import com.example._003.entity.DeliveryOrder;
 import com.example._003.entity.DispatchRecord;
 import com.example._003.service.OrderService;
@@ -16,38 +17,31 @@ public class OrderController {
 
     private final OrderService orderService;
 
-    @PostMapping
-    public DeliveryOrder create(@RequestBody DeliveryOrder order) {
+    //创建订单
+    @PostMapping("/createOrder")
+    public DeliveryOrder create(@RequestBody CreateOrderRequest order) {
         return orderService.createOrder(order);
     }
 
-    @PostMapping("/{id}/dispatch")
-    public DispatchRecord dispatch(@PathVariable Long id, @RequestParam Long riderId) {
-        return orderService.dispatch(id, riderId);
+    // 一次性接多个单
+    @PostMapping("/dispatch-batch")
+    public DispatchRecord dispatchBatch(@RequestParam Long riderId, @RequestBody List<Long> orderIds) {
+        return orderService.dispatchBatch(riderId, orderIds);
+    }
+    /**
+     * 接口 1：骑手查看当前未完成的行程（用来展示订单列表）
+     */
+    @GetMapping("/rider/{riderId}/current-dispatch")
+    public DispatchRecord getCurrentDispatch(@PathVariable Long riderId) {
+        return orderService.getCurrentDispatch(riderId);
     }
 
-    @PutMapping("/{id}/accept")
-    public DeliveryOrder accept(@PathVariable Long id, @RequestParam Long riderId) {
-        return orderService.accept(id, riderId);
+    /**
+     * 接口 2：骑手确认送达（根据行程 ID）
+     */
+    @PutMapping("/dispatch/{dispatchId}/deliver")
+    public String deliverByDispatchId(@PathVariable Long dispatchId) {
+        return orderService.deliverByDispatchId(dispatchId);
     }
 
-    @PutMapping("/{id}/pickup")
-    public DeliveryOrder pickup(@PathVariable Long id) {
-        return orderService.pickup(id);
-    }
-
-    @PutMapping("/{id}/deliver")
-    public DeliveryOrder deliver(@PathVariable Long id) {
-        return orderService.deliver(id);
-    }
-
-    @GetMapping
-    public List<DeliveryOrder> list() {
-        return orderService.listAll();
-    }
-
-    @GetMapping("/{id}/dispatch-history")
-    public List<DispatchRecord> history(@PathVariable Long id) {
-        return orderService.dispatchHistory(id);
-    }
 }

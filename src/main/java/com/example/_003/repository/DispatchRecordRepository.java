@@ -6,6 +6,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface DispatchRecordRepository extends JpaRepository<DispatchRecord, Long> {
-    List<DispatchRecord> findByOrderIdOrderByCreatedAtDesc(Long orderId);
-    Optional<DispatchRecord> findTopByOrderIdOrderByCreatedAtDesc(Long orderId);
+
+    Optional<DispatchRecord> findFirstByRiderIdAndStatusNotOrderByCreatedAtDesc(Long riderId, String status);
 }
