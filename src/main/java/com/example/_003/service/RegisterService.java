@@ -4,9 +4,7 @@ import com.example._003.dto.RegisterRequest;
 import com.example._003.entity.AppUser;
 import com.example._003.entity.Rider;
 import com.example._003.entity.Warehouse;
-import com.example._003.repository.AppUserRepository;
-import com.example._003.repository.RiderRepository;
-import com.example._003.repository.WarehouseRepository;
+import com.example._003.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -23,6 +21,8 @@ public class RegisterService {
     private final RiderRepository riderRepo;
     private final PasswordEncoder passwordEncoder;
     private final WarehouseRepository warehouseRepository;
+    // 新增依赖
+    private final CourierRepository courierRepo;
 
     /** 用户注册 */
     public AppUser registerUser(RegisterRequest req) {
@@ -59,5 +59,30 @@ public class RegisterService {
         rider.setPositionId(warehouse.getId());
         rider.setRating(BigDecimal.valueOf(3.0));//评分
         return riderRepo.save(rider);
+    }
+
+    /** 快递员注册（末端配送员） */
+    public com.example._003.entity.Courier registerCourier(RegisterRequest req) {
+        if (req.getPhone() == null || req.getPassword() == null || req.getPassword().isBlank()) {
+            throw new RuntimeException("手机号和密码不能为空");
+        }
+        if (courierRepo.existsByPhone(req.getPhone())) {
+            throw new RuntimeException("该手机号已注册");
+        }
+        com.example._003.entity.Courier courier = new com.example._003.entity.Courier();
+        courier.setPhone(req.getPhone());
+        courier.setPassword(passwordEncoder.encode(req.getPassword()));
+        courier.setName(req.getName());
+        courier.setStatus("free");
+        courier.setCreatedAt(LocalDateTime.now());
+
+        // 所属站点
+        Warehouse station = warehouseRepository.findByName(req.getPosition())
+                .orElseThrow(() -> new RuntimeException("所属站点不存在"));
+        courier.setStationId(station.getId());
+        courier.setCurrentLongitude(station.getLongitude());
+        courier.setCurrentLatitude(station.getLatitude());
+        courier.setRating(BigDecimal.valueOf(3.0));
+        return courierRepo.save(courier);
     }
 }
