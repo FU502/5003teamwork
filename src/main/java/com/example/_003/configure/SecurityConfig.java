@@ -35,9 +35,8 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
                         // 放行登录、注册以及错误页面
-                        .requestMatchers("/api/Manager/**",
-                                "/api/login/**",
-                                "/api/register/**", "/error").permitAll()
+                        .requestMatchers("/api/**", "/api/login/**",
+                                "/api/register/**", "/api/courier/**", "/error").permitAll()
                         // 其他所有请求都需要认证
                         .anyRequest().authenticated()
                 )

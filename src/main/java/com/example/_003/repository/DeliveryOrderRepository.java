@@ -7,15 +7,22 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
+
 @Repository
 public interface DeliveryOrderRepository extends JpaRepository<DeliveryOrder, Long> {
+
     List<DeliveryOrder> findByStatus(String status);
 
+    // 末端取件：某站点待取件订单
+    List<DeliveryOrder> findByStatusAndPickupWarehouseId(String status, Long pickupWarehouseId);
+
+    // 末端送货：某站点待送货订单
+    List<DeliveryOrder> findByStatusAndDeliveryWarehouseId(String status, Long deliveryWarehouseId);
+
     @Query("SELECT o FROM DeliveryOrder o " +
-            "WHERE o.status = 'PENDING' " +               // 1. 必须是待接单状态
-            "AND o.currentPosition = :riderPos " +        // 2. 订单始发地 == 骑手所在地
-            "AND o.nextPosition = :destPos")              // 3. 订单下一站 == 目的地
+            "WHERE o.status = 'PENDING' " +
+            "AND o.currentPosition = :riderPos " +
+            "AND o.nextPosition = :destPos")
     List<DeliveryOrder> findAvailableOrdersForRider(
             @Param("riderPos") Long riderPos,
             @Param("destPos") Long destPos);

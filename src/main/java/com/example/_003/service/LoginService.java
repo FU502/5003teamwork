@@ -6,7 +6,7 @@ import com.example._003.utils.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import com.example._003.configure.*;
+
 @Service
 @RequiredArgsConstructor
 public class LoginService {
@@ -18,6 +18,7 @@ public class LoginService {
     private final WarehouseRepository warehouseRepo;
     private final PasswordEncoder passwordEncoder; // 注入 Bean
     private final JwtUtil jwtUtil; // 注入 JwtUtil
+    private final CourierRepository courierRepo;
 
     public LoginResponse userLogin(String phone, String password){
         AppUser appUser = userRepo.findByPhone(phone)
@@ -45,6 +46,21 @@ public class LoginService {
             return loginResponse;
         } else {
             throw new RuntimeException("密码错误");
+        }
+    }
+
+    public LoginResponse courierLogin(String phone, String password) {
+        Courier courier = courierRepo.findByPhone(phone)
+                .orElseThrow(() -> new RuntimeException("快递员账号不存在，请先注册"));
+
+        if (passwordEncoder.matches(password, courier.getPassword())) {
+            // 验证成功，生成 Token
+            LoginResponse loginResponse = new LoginResponse();
+            loginResponse.setUserID(courier.getId());
+            loginResponse.setToken(jwtUtil.generateToken(phone));
+            return loginResponse;
+        } else {
+            throw new RuntimeException("密码错误，请重试");
         }
     }
 

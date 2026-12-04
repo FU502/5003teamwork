@@ -12,7 +12,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/login")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "*")
 public class LoginController {
 
     private final LoginService loginService;
@@ -25,5 +25,10 @@ public class LoginController {
     @PostMapping("/RiderLogin")
     public LoginResponse riderLogin(@RequestBody LoginRequest loginRequest){
         return loginService.riderLogin(loginRequest.getPhone(),loginRequest.getPassword());
+    }
+
+    @PostMapping("/CourierLogin")
+    public LoginResponse courierLogin(@RequestBody LoginRequest loginRequest){
+        return loginService.courierLogin(loginRequest.getPhone(), loginRequest.getPassword());
     }
 }

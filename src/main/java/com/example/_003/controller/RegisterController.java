@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/register")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "*")
 public class RegisterController {
 
     private final RegisterService registerService;
@@ -36,5 +36,12 @@ public class RegisterController {
         rider.setPassword(null);
 
         return Result.success(rider);
+    }
+
+    @PostMapping("/CourierRegister")
+    public Result<com.example._003.entity.Courier> registerCourier(@RequestBody RegisterRequest req) {
+        com.example._003.entity.Courier courier = registerService.registerCourier(req);
+        courier.setPassword(null);
+        return Result.success(courier);
     }
 }
