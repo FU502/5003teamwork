@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>智能物流与跑腿系统 - 登录/注册</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>系统登录</h2>
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="role">身份选择：</label>
+                <select id="role">
+                    <option value="user">用户</option>
+                    <option value="rider">骑手</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="username">用户名 / 手机号：</label>
+                <input type="text" id="username" required placeholder="请输入用户名">
+            </div>
+            <div class="form-group">
+                <label for="password">密码：</label>
+                <input type="password" id="password" required placeholder="请输入密码">
+            </div>
+            <button type="submit">立即登录</button>
+        </form>
+        <div id="message" style="margin-top: 10px; color: red; text-align: center;"></div>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const role = document.getElementById('role').value;
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            // 假设后端登录接口地址（后续可根据后端组员的实际端口修改）
+            const apiEndpoint = role === 'user' ? 'http://localhost:3000/api/user/login' : 'http://localhost:3000/api/rider/login';
+
+            try {
+                const response = await fetch(apiEndpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    // 保存 Token 到本地存储
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('role', role);
+                    alert('登录成功！');
+                    // 跳转到用户/测试主页
+                    window.location.href = 'dashboard.html';
+                } else {
+                    document.getElementById('message').innerText = data.message || '登录失败，请检查账号密码';
+                }
+            } catch (error) {
+                console.error('API 请求错误:', error);
+                document.getElementById('message').innerText = '无法连接到后端服务器，请确认后端已启动。';
+            }
+        });
+    </script>
+</body>
+</html>
