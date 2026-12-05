@@ -1,17 +1,14 @@
 import { test, expect } from '@playwright/test'
-import { preparePendingDeliveryOrder } from './helpers'
+import { preparePendingDeliveryOrder, TEST_PASSWORD } from './helpers'
 import { settle } from './ui'
 
-const COURIER_PHONE = '13900139003' // 铜锣湾站 courier, id 4
-const PASSWORD = '123456'
-
 test('login -> delivery tab -> take order -> confirm delivered', async ({ page }) => {
-  const orderId = await preparePendingDeliveryOrder()
+  const { orderId, phone } = await preparePendingDeliveryOrder()
 
   await page.goto('/login')
   await page.getByRole('button', { name: /末端跑腿员/ }).click()
-  await page.getByPlaceholder('请输入注册手机号').fill(COURIER_PHONE)
-  await page.getByPlaceholder('请输入密码').fill(PASSWORD)
+  await page.getByPlaceholder('请输入注册手机号').fill(phone)
+  await page.getByPlaceholder('请输入密码').fill(TEST_PASSWORD)
   await page.getByRole('button', { name: '登录', exact: true }).click()
 
   await expect(page).toHaveURL(/\/hall$/)

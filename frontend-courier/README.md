@@ -38,39 +38,28 @@ frontend-courier/
 │   ├── utils/status.ts      # 11 态订单映射、跑腿类型、格式化
 │   ├── views/               # Login / ErrandHall / ErrandMine / Hall / Tasks
 │   └── types/index.ts       # 与 Java 实体对齐的类型
-├── e2e/                     # 4 条 Playwright 用例 + 真实接口造数
+├── e2e/                     # 5 条 Playwright 用例 + 动态造数
 └── playwright.config.ts
 ```
 
 ## 快速开始
 
-### 1. 建库（只需一次）
+### 1. 建库（与后端 README 一致）
 
 ```bash
-mysql -u root test < ../db/schema.sql
-mysql -u root test < ../db/seed.sql
+mysql -u root -p -e "CREATE DATABASE teamwork CHARACTER SET utf8mb4"
+mysql --default-character-set=utf8mb4 -u root -p teamwork < ../db/init.sql
+python ../db/generate_seed.py --orders 500 --output ../seed.sql
+mysql --default-character-set=utf8mb4 -u root -p teamwork < ../seed.sql
 ```
 
-### 2. 注册演示账号
-
-账号不写死密码哈希，一律走注册接口：
-
-```bash
-# 跑腿骑手（position 必须是站点名）
-curl -X POST http://localhost:8080/api/register/RiderRegister \
-  -H "Content-Type: application/json" \
-  -d '{"phone":"13700137000","password":"123456","name":"Rider-ZhongHuan","position":"中环站"}'
-
-# 末端跑腿员
-curl -X POST http://localhost:8080/api/register/CourierRegister \
-  -H "Content-Type: application/json" \
-  -d '{"phone":"13900139002","password":"123456","name":"Courier-ZhongHuan","position":"中环站"}'
-```
-
-### 3. 启动后端
+### 2. 启动后端
 
 ```bash
 cd ..
+export DB_URL=jdbc:mysql://localhost:3306/teamwork
+export DB_USER=root
+export DB_PASSWORD=你的密码
 ./mvnw spring-boot:run
 ```
 
@@ -80,27 +69,23 @@ cd ..
 > ```bash
 > ./mvnw spring-boot:run -Dspring-boot.run.arguments="--spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MariaDBDialect"
 > ```
->
-> 团队正式环境是 MySQL 8.4，不需要这个参数。
 
-### 4. 启动前端
+### 3. 启动前端
 
 ```bash
-cd frontend-courier
 npm install
 npm run dev                # http://localhost:5173
 ```
 
-### 5. 演示账号（密码均为 123456）
+### 4. 演示账号（来自 `db/generate_seed.py`）
 
-| 身份 | 手机号 | 绑定站点 |
+| 身份 | 手机号 | 密码 |
 |---|---|---|
-| 跑腿骑手 | 13700137000 | 中环站 |
-| 跑腿骑手 | 13700137001 | 九龙枢纽 |
-| 跑腿骑手 | 13700137002 | 港岛枢纽 |
-| 末端跑腿员 | 13900139002 | 中环站 |
-| 末端跑腿员 | 13900139003 | 铜锣湾站 |
-| 用户 | 13800138000 | — |
+| 普通用户 | 19000000001 | `Demo5003!` |
+| 干线骑手 | 19001000001 | `Demo5003!` |
+| 末端快递员 | 19002000002 | `Demo5003!` |
+
+骑手/快递员账号按 `19001xxxxxxx` / `19002xxxxxxx` 批量生成，绑定站点见 `db/README.md`。
 
 ## 页面与流程
 
@@ -113,6 +98,13 @@ npm run dev                # http://localhost:5173
 | 我的任务 | `/tasks` | 物流末端任务，完成取件/送达 |
 
 角色守卫写在 `router/index.ts`：跑腿骑手访问 `/hall` 会被送回 `/errands`，反之亦然。
+
+## 错误处理约定
+
+- 后端登录失败返回 **401**，与「token 过期」同码。拦截器按请求 URL 区分：
+  登录接口的 401 只弹「手机号或密码错误」，不清登录态、不跳转。
+- 400 / 403 / 409 直接展示后端 `message`（如「核销码错误」「订单当前状态不允许该操作」）。
+- 其余状态统一提示「服务异常」。
 
 ## 离线演示模式（无后端）
 
@@ -131,13 +123,15 @@ npm run dev
 npx playwright test
 ```
 
+用例会**自建账号与订单**（不依赖种子数据里的 id 或站点名），因此可以在任意已初始化的库上跑：
+
 | 用例 | 覆盖 |
 |---|---|
-| `pickup.spec.ts` | 物流：取件大厅 → 接取件单 → 完成取件 |
-| `delivery.spec.ts` | 物流：待送货 Tab → 接送货单 → 确认送达（含干线接力造数） |
+| `pickup.spec.ts` | 物流：取件大厅 → 接取件单 → 完成取件；错误密码留在登录页 |
+| `delivery.spec.ts` | 物流：待送货 Tab → 接送货单 → 确认送达（自动走完干线接力造数） |
 | `errand.spec.ts` | 跑腿：接单 → 确认取货 → 核销码送达；错误核销码被拒绝 |
 
-截图输出到 `e2e/__screenshots__/`。
+截图输出到 `e2e/__screenshots__/`（已 gitignore，报告用图在 `docs/screenshots/`）。
 
 ## 本机构建的两个坑（非代码问题）
 

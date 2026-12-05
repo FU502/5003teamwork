@@ -1,21 +1,46 @@
 /**
  * Test data helpers.
  *
- * Every test builds its own order by driving the real backend through its
- * public HTTP API (no direct SQL). The backend now requires a JWT on the
- * order/courier routes, so this module keeps a tiny token cache.
+ * The suite must run against any seeded database (the team re-seeds it with
+ * db/generate_seed.py), so nothing here hard-codes ids or station names.
+ * Every test registers its own accounts through the public API and resolves
+ * stations from /api/warehouse/getWarehouse.
  */
 
 const API = process.env.API_BASE ?? 'http://localhost:8080'
-
-export type Role = 'user' | 'rider' | 'courier'
+export const TEST_PASSWORD = 'Demo5003!'
 
 export interface Session {
   id: number
   token: string
 }
 
-const CACHE = new Map<string, Session>()
+interface Warehouse {
+  id: number
+  name: string
+  level: number
+  longitude: number | null
+  latitude: number | null
+}
+
+interface DeliveryOrder {
+  id: number
+  status: string
+  currentPosition: number | null
+  pickupAddress: string
+  deliveryAddress: string
+  pickupWarehouseId: number | null
+  deliveryWarehouseId: number | null
+}
+
+let phoneSeq = 0
+
+/** 13-digit unique phone matching the backend's [0-9]{6,19} rule. */
+function uniquePhone(prefix: string): string {
+  const tail = String(Date.now()).slice(-9)
+  const seq = String(phoneSeq++).padStart(2, '0')
+  return `${prefix}${tail}${seq}`
+}
 
 async function call<T>(
   path: string,
@@ -42,113 +67,153 @@ async function call<T>(
   }
 }
 
-/** Seeded accounts (see db/README.md for how they are created). */
-const PHONES: Record<Role, string> = {
-  user: '13800138000',
-  rider: '13700137001', // 九龙枢纽 rider, id 2 - reserved for errand tests
-  courier: '13900139002', // 中环站 courier, id 3
-}
+// ---- accounts -----------------------------------------------------------
 
-export async function login(role: Role, phone?: string): Promise<Session> {
-  const key = phone ?? PHONES[role]
-  const cached = CACHE.get(key)
-  if (cached) return cached
-
-  const endpoint =
-    role === 'user' ? 'UserLogin' : role === 'rider' ? 'RiderLogin' : 'CourierLogin'
+async function login(role: 'user' | 'rider' | 'courier', phone: string): Promise<Session> {
+  const endpoint = role === 'user' ? 'UserLogin' : role === 'rider' ? 'RiderLogin' : 'CourierLogin'
   const res = await call<{ UserID: number; token: string }>(`/api/login/${endpoint}`, {
     method: 'POST',
-    body: { phone: key, password: '123456' },
+    body: { phone, password: TEST_PASSWORD },
   })
-  const session = { id: res.UserID, token: res.token }
-  CACHE.set(key, session)
-  return session
+  return { id: res.UserID, token: res.token }
+}
+
+export interface Account extends Session {
+  phone: string
+}
+
+async function registerUser(): Promise<Account> {
+  const phone = uniquePhone('15')
+  await call('/api/register/UserRegister', {
+    method: 'POST',
+    body: { phone, password: TEST_PASSWORD, name: 'E2E User' },
+  })
+  return { phone, ...(await login('user', phone)) }
+}
+
+async function registerRider(position: string): Promise<Account> {
+  const phone = uniquePhone('16')
+  await call('/api/register/RiderRegister', {
+    method: 'POST',
+    body: { phone, password: TEST_PASSWORD, name: 'E2E Rider', position },
+  })
+  return { phone, ...(await login('rider', phone)) }
+}
+
+async function registerCourier(position: string): Promise<Account> {
+  const phone = uniquePhone('17')
+  await call('/api/register/CourierRegister', {
+    method: 'POST',
+    body: { phone, password: TEST_PASSWORD, name: 'E2E Courier', position },
+  })
+  return { phone, ...(await login('courier', phone)) }
+}
+
+// ---- warehouses ---------------------------------------------------------
+
+async function warehouses(): Promise<Warehouse[]> {
+  return call<Warehouse[]>('/api/warehouse/getWarehouse')
+}
+
+function stationByName(list: Warehouse[], name: string): Warehouse {
+  const found = list.find((w) => w.name === name)
+  if (!found) throw new Error(`warehouse ${name} not found`)
+  return found
+}
+
+function stationById(list: Warehouse[], id: number): Warehouse {
+  const found = list.find((w) => w.id === id)
+  if (!found) throw new Error(`warehouse id ${id} not found`)
+  return found
+}
+
+/** Two distinct leaf stations, so the route needs the trunk. */
+async function twoLeafStations(): Promise<[Warehouse, Warehouse]> {
+  const leaves = (await warehouses()).filter((w) => w.level >= 2)
+  if (leaves.length < 2) throw new Error('need at least two leaf stations in the seed data')
+  return [leaves[0], leaves[1]]
 }
 
 // ---- orders -------------------------------------------------------------
 
-const PICKUP_POINT = { lon: 114.1582, lat: 22.2819 } // next to 中环站
-const DELIVERY_POINT = { lon: 114.185, lat: 22.28 } // next to 铜锣湾站
-
-export async function createLogisticsOrder(): Promise<number> {
-  const user = await login('user')
-  const order = await call<{ id: number }>('/api/orders/createOrder', {
+async function createOrder(
+  user: Account,
+  businessType: '0' | '1',
+  pickup: Warehouse,
+  delivery: Warehouse,
+  extra: Record<string, unknown> = {},
+): Promise<DeliveryOrder> {
+  return call<DeliveryOrder>('/api/orders/createOrder', {
     method: 'POST',
     token: user.token,
     body: {
-      businessType: '0',
-      weightKg: 5,
-      itemDesc: 'E2E 物流件',
-      pickupRealAddress: '中环德辅道中88号',
-      pickupLongitude: PICKUP_POINT.lon,
-      pickupLatitude: PICKUP_POINT.lat,
-      deliveryRealAddress: '铜锣湾轩尼诗道500号',
-      deliveryLongitude: DELIVERY_POINT.lon,
-      deliveryLatitude: DELIVERY_POINT.lat,
+      businessType,
+      itemDesc: 'E2E 测试件',
+      pickupRealAddress: `${pickup.name} 测试取件点`,
+      pickupLongitude: pickup.longitude,
+      pickupLatitude: pickup.latitude,
+      deliveryRealAddress: `${delivery.name} 测试送达点`,
+      deliveryLongitude: delivery.longitude,
+      deliveryLatitude: delivery.latitude,
+      ...extra,
     },
   })
-  return order.id
 }
 
-export async function createErrandOrder(): Promise<{ orderId: number; verifyCode: string }> {
-  const user = await login('user')
-  const order = await call<{ id: number }>('/api/orders/createOrder', {
-    method: 'POST',
-    token: user.token,
-    body: {
-      businessType: '1',
-      errandType: 'send',
-      pickupCode: '轻拿轻放',
-      itemDesc: 'E2E 跑腿件',
-      pickupRealAddress: '中环皇后大道中1号',
-      pickupLongitude: PICKUP_POINT.lon,
-      pickupLatitude: PICKUP_POINT.lat,
-      deliveryRealAddress: '铜锣湾轩尼诗道500号',
-      deliveryLongitude: DELIVERY_POINT.lon,
-      deliveryLatitude: DELIVERY_POINT.lat,
-    },
-  })
-  const detail = await call<{ verifyCode: string }>(`/api/orders/${order.id}`, {
+async function orderDetail(user: Account, orderId: number) {
+  return call<{ order: DeliveryOrder; verifyCode: string | null }>(`/api/orders/${orderId}`, {
     token: user.token,
   })
-  return { orderId: order.id, verifyCode: detail.verifyCode }
 }
 
 // ---- logistics preparation ---------------------------------------------
 
-/** Fresh logistics order waiting for the 中环站 courier. */
-export function preparePendingPickupOrder(): Promise<number> {
-  return createLogisticsOrder()
+export interface PreparedOrder {
+  orderId: number
+  phone: string
+}
+
+/** A logistics order waiting for a courier at its pickup station. */
+export async function preparePendingPickupOrder(): Promise<PreparedOrder> {
+  const [pickup, delivery] = await twoLeafStations()
+  const user = await registerUser()
+  const order = await createOrder(user, '0', pickup, delivery, { weightKg: 5 })
+  const courier = await registerCourier(order.pickupAddress)
+  return { orderId: order.id, phone: courier.phone }
 }
 
 /**
- * Drives a logistics order to WAITING_DELIVERY_COURIER at 铜锣湾站 (id 4).
- *
- * Route for 中环 -> 铜锣湾 is 3-1-4, so two trunk hops are needed:
- *   rider at station 3 (id 3) : 3 -> 1
- *   rider at station 1 (id 1) : 1 -> 4
- * The helper stops as soon as the order shows up for courier 4.
+ * A logistics order that already passed the trunk and waits for a courier at
+ * the destination station. Each hop registers a fresh rider at the station the
+ * order currently sits in, so no id/station assumptions are needed.
  */
-export async function preparePendingDeliveryOrder(): Promise<number> {
-  const orderId = await createLogisticsOrder()
-  const courier4 = await login('courier', '13900139003') // 铜锣湾站
-  const courier3 = await login('courier', '13900139002') // 中环站
-  const riderAtPickup = await login('rider', '13700137000') // 中环站, id 1
-  const riderAtHub = await login('rider', '13700137002') // 港岛枢纽, id 3
+export async function preparePendingDeliveryOrder(): Promise<PreparedOrder> {
+  const [pickup, delivery] = await twoLeafStations()
+  const user = await registerUser()
+  const order = await createOrder(user, '0', pickup, delivery, { weightKg: 5 })
 
-  const task = await call<{ id: number }>(`/api/courier/${courier3.id}/take-pickup/${orderId}`, {
-    method: 'POST',
-    token: courier3.token,
-  })
+  const pickupCourier = await registerCourier(order.pickupAddress)
+  const task = await call<{ id: number }>(
+    `/api/courier/${pickupCourier.id}/take-pickup/${order.id}`,
+    { method: 'POST', token: pickupCourier.token },
+  )
   await call(`/api/courier/task/${task.id}/complete-pickup`, {
     method: 'PUT',
-    token: courier3.token,
+    token: pickupCourier.token,
   })
 
-  for (const rider of [riderAtPickup, riderAtHub]) {
+  const all = await warehouses()
+  for (let hop = 0; hop < 6; hop++) {
+    const { order: current } = await orderDetail(user, order.id)
+    if (current.status === 'WAITING_DELIVERY_COURIER') break
+    if (current.status !== 'PENDING' || current.currentPosition === null) {
+      throw new Error(`unexpected order state ${current.status} while relaying`)
+    }
+    const station = stationById(all, current.currentPosition)
+    const rider = await registerRider(station.name)
     const dispatch = await call<{ id: number }>(
       `/api/orders/dispatch-batch?riderId=${rider.id}`,
-      { method: 'POST', token: rider.token, body: [orderId] },
+      { method: 'POST', token: rider.token, body: [order.id] },
     )
     await call(`/api/orders/dispatch/${dispatch.id}/deliver`, {
       method: 'PUT',
@@ -156,11 +221,34 @@ export async function preparePendingDeliveryOrder(): Promise<number> {
     })
   }
 
-  const pending = await call<Array<{ id: number }>>(`/api/courier/${courier4.id}/pending-delivery`, {
-    token: courier4.token,
-  })
-  if (!pending.some((o) => o.id === orderId)) {
-    throw new Error(`order ${orderId} never reached WAITING_DELIVERY_COURIER`)
+  const { order: finalOrder } = await orderDetail(user, order.id)
+  if (finalOrder.status !== 'WAITING_DELIVERY_COURIER') {
+    throw new Error(`order ${order.id} never reached WAITING_DELIVERY_COURIER`)
   }
-  return orderId
+
+  const deliveryCourier = await registerCourier(finalOrder.deliveryAddress)
+  return { orderId: order.id, phone: deliveryCourier.phone }
+}
+
+// ---- errand preparation -------------------------------------------------
+
+export interface PreparedErrand {
+  orderId: number
+  verifyCode: string
+  phone: string
+  rider: Account
+}
+
+export async function prepareErrandOrder(): Promise<PreparedErrand> {
+  const [pickup, delivery] = await twoLeafStations()
+  const user = await registerUser()
+  const order = await createOrder(user, '1', pickup, delivery, {
+    errandType: 'send',
+    pickupCode: '轻拿轻放',
+  })
+  const detail = await orderDetail(user, order.id)
+  if (!detail.verifyCode) throw new Error('backend did not return a verify code')
+
+  const rider = await registerRider(pickup.name)
+  return { orderId: order.id, verifyCode: detail.verifyCode, phone: rider.phone, rider }
 }

@@ -1,18 +1,15 @@
 import { test, expect } from '@playwright/test'
-import { preparePendingPickupOrder } from './helpers'
+import { preparePendingPickupOrder, TEST_PASSWORD } from './helpers'
 import { settle } from './ui'
-
-const COURIER_PHONE = '13900139002' // 中环站 courier, id 3
-const PASSWORD = '123456'
 
 test.describe('logistics last-mile (courier)', () => {
   test('login -> hall -> take order -> complete pickup', async ({ page }) => {
-    const orderId = await preparePendingPickupOrder()
+    const { orderId, phone } = await preparePendingPickupOrder()
 
     await page.goto('/login')
     await page.getByRole('button', { name: /末端跑腿员/ }).click()
-    await page.getByPlaceholder('请输入注册手机号').fill(COURIER_PHONE)
-    await page.getByPlaceholder('请输入密码').fill(PASSWORD)
+    await page.getByPlaceholder('请输入注册手机号').fill(phone)
+    await page.getByPlaceholder('请输入密码').fill(TEST_PASSWORD)
     await page.getByRole('button', { name: '登录', exact: true }).click()
 
     await expect(page).toHaveURL(/\/hall$/)
@@ -36,5 +33,16 @@ test.describe('logistics last-mile (courier)', () => {
     await expect(page.locator('.task-card', { hasText: `订单 #${orderId}` })).toHaveCount(0)
     await settle(page)
     await page.screenshot({ path: 'e2e/__screenshots__/09-logistics-tasks-empty.png', fullPage: true })
+  })
+
+  test('wrong password returns the backend message and stays on the login page', async ({ page }) => {
+    await page.goto('/login')
+    await page.getByRole('button', { name: /末端跑腿员/ }).click()
+    await page.getByPlaceholder('请输入注册手机号').fill('19900000000')
+    await page.getByPlaceholder('请输入密码').fill('definitely-wrong')
+    await page.getByRole('button', { name: '登录', exact: true }).click()
+
+    await expect(page.locator('.el-message')).toContainText('手机号或密码错误')
+    await expect(page).toHaveURL(/\/login$/)
   })
 })

@@ -16,7 +16,7 @@
 | 完整建库脚本（合并版） | `db/schema.sql`、`db/seed.sql` | 完成 |
 | 接口契约文档 | `docs/api-contract.md` | 完成 |
 | 后端问题复核 | `docs/backend-issues.md` | 完成 |
-| E2E 自动化用例 | `frontend-courier/e2e/` | 4 条全部通过 |
+| E2E 自动化用例 | `frontend-courier/e2e/` | 5 条全部通过 |
 
 ## 二、关键设计
 
@@ -35,11 +35,12 @@
 |---|---|
 | 类型检查 `npm run typecheck` | 通过 |
 | 生产构建 `npm run build` | 通过（wasm rollup） |
-| E2E | 4 passed：物流取件、物流送达、跑腿核销、错误核销码 |
+| E2E | 5 passed：物流取件、物流送达、跑腿核销、错误核销码、错误密码 |
 | 跑腿全链路 | `ERRAND_PENDING → ERRAND_ACCEPTED → ERRAND_IN_TRANSIT → DELIVERED`，`order_status_log` 4 条 |
+| 团队库兼容 | 在成员1 的 `teamwork` 库（500 单种子 + 1475 条日志）上全部通过；`db/smoke_workflows.py` 亦通过 |
 | 物流全链路 | 9 条状态日志，`3-1-4` 两跳到达终端 |
 
-截图：`docs/screenshots/`（登录、跑腿大厅、我的跑腿单、核销弹窗、物流大厅、待送货）。
+截图：`docs/screenshots/`（JPG，登录、跑腿大厅、我的跑腿单、核销弹窗、物流大厅、待送货）。
 
 ## 四、演示视频可用的分镜（8–10 分钟）
 

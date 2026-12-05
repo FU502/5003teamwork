@@ -11,29 +11,30 @@ const router = useRouter()
 const route = useRoute()
 
 const mode = ref<Mode>('rider')
-const form = reactive({ phone: '13700137000', password: '123456' })
+const form = reactive({ phone: '19001000001', password: 'Demo5003!' })
 const loading = ref(false)
 
+// Accounts created by db/generate_seed.py (see db/README.md)
 const demoAccounts: Record<Mode, Array<{ label: string; phone: string }>> = {
   rider: [
-    { label: '港岛枢纽骑手', phone: '13700137000' },
-    { label: '中环站骑手', phone: '13700137002' },
+    { label: '干线骑手 Demo North', phone: '19001000001' },
+    { label: '干线骑手 Demo Hub', phone: '19001000002' },
   ],
   courier: [
-    { label: '中环站跑腿员', phone: '13900139002' },
-    { label: '铜锣湾站跑腿员', phone: '13900139003' },
+    { label: '末端快递员 Demo North', phone: '19002000002' },
+    { label: '末端快递员 Demo South', phone: '19002000001' },
   ],
 }
 
 function switchMode(next: Mode) {
   mode.value = next
   form.phone = demoAccounts[next][0].phone
-  form.password = '123456'
+  form.password = 'Demo5003!'
 }
 
 function useDemo(phone: string) {
   form.phone = phone
-  form.password = '123456'
+  form.password = 'Demo5003!'
 }
 
 async function submit() {

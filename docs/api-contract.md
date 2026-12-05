@@ -15,11 +15,17 @@ JWT 现在同时携带账号 ID 与角色：`sub` = 账号 id，`role` = `USER` 
 
 | 路径 | 要求 |
 |---|---|
-| `/api/login/**`、`/api/register/**`、`/api/warehouse/**`、`/api/Manager/**` | 公开 |
+| `/api/login/**`、`/api/register/**`、`/error` | 公开 |
+| `GET /api/warehouse/getWarehouse` | 公开（站点下拉用） |
+| `/api/Manager/**` | `denyAll`（仓库写接口暂时关闭，开发仓库用 `db/generate_seed.py` 导入） |
 | `/api/courier/**` | `ROLE_COURIER`，且路径里的 `courierId` 必须等于 token 账号 |
 | `/api/orders/**` | 任意已登录账号，具体角色在 Controller 内校验 |
 
-常见状态码：`401` 未登录/token 失效、`403` 角色或账号不符、`409` 状态冲突、`400` 业务错误。
+常见状态码：`401` 未登录 / token 失效 / **登录凭据错误**、`403` 角色或账号不符、
+`409` 状态冲突或手机号重复、`400` 业务校验错误。
+
+> 注意：**登录失败也返回 401**，消息统一为「手机号或密码错误」。
+> 前端拦截器必须区分「登录接口的 401」与「受保护接口的 401」，否则输错密码会被误判为登录失效。
 
 ## 1. 认证与注册
 
@@ -133,5 +139,5 @@ ERRAND_PENDING ──claim──▶ ERRAND_ACCEPTED ──pickup──▶ ERRAND
 `id, userId, businessType, errandType, pickupCode, verifyCode(仅详情), pickupAddress,
 deliveryAddress, pickupRealAddress, pickupLongitude, pickupLatitude, deliveryRealAddress,
 deliveryLongitude, deliveryLatitude, pickupWarehouseId, deliveryWarehouseId, itemDesc,
-weightKg, status, riderId(-1 未分配), expectedFee, createdAt, updatedAt, route, nfRoute,
+weightKg, status, riderId(null 未分配), expectedFee, createdAt, updatedAt, route, nfRoute,
 currentPosition, nextPosition`

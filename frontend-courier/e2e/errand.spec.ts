@@ -1,12 +1,11 @@
 import { test, expect } from '@playwright/test'
-import { createErrandOrder } from './helpers'
+import { prepareErrandOrder, TEST_PASSWORD } from './helpers'
 import { settle } from './ui'
 
-const RIDER_PHONE = '13700137001' // 九龙枢纽 rider, id 2 - reserved for errand tests
-const PASSWORD = '123456'
+const API = process.env.API_BASE ?? 'http://localhost:8080'
 
 test('rider claims errand, picks up and verifies the 4-digit code', async ({ page }) => {
-  const { orderId, verifyCode } = await createErrandOrder()
+  const { orderId, verifyCode, phone } = await prepareErrandOrder()
   expect(verifyCode).toMatch(/^\d{4}$/)
 
   await page.goto('/login')
@@ -14,8 +13,8 @@ test('rider claims errand, picks up and verifies the 4-digit code', async ({ pag
   await page.screenshot({ path: 'e2e/__screenshots__/01-login.png', fullPage: true })
 
   // rider mode is the default tab
-  await page.getByPlaceholder('请输入注册手机号').fill(RIDER_PHONE)
-  await page.getByPlaceholder('请输入密码').fill(PASSWORD)
+  await page.getByPlaceholder('请输入注册手机号').fill(phone)
+  await page.getByPlaceholder('请输入密码').fill(TEST_PASSWORD)
   await page.getByRole('button', { name: '登录', exact: true }).click()
 
   await expect(page).toHaveURL(/\/errands$/)
@@ -51,23 +50,25 @@ test('rider claims errand, picks up and verifies the 4-digit code', async ({ pag
   await page.screenshot({ path: 'e2e/__screenshots__/08-errand-delivered.png', fullPage: true })
 })
 
-test('wrong verify code is rejected', async ({ page }) => {
-  const { orderId, verifyCode } = await createErrandOrder()
+test('wrong verify code is rejected and the order stays in transit', async ({ page }) => {
+  const { orderId, verifyCode, phone, rider } = await prepareErrandOrder()
 
-  // prepare the order to ERRAND_IN_TRANSIT directly through the API
-  const res = await fetch(`http://localhost:8080/api/login/RiderLogin`, {
+  // drive the order to ERRAND_IN_TRANSIT through the API
+  const auth = { Authorization: `Bearer ${rider.token}`, 'Content-Type': 'application/json' }
+  const claim = await fetch(`${API}/api/orders/errands/${orderId}/claim`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone: RIDER_PHONE, password: PASSWORD }),
+    headers: auth,
   })
-  const session = (await res.json()) as { UserID: number; token: string }
-  const auth = { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' }
-  await fetch(`http://localhost:8080/api/orders/errands/${orderId}/claim`, { method: 'POST', headers: auth })
-  await fetch(`http://localhost:8080/api/orders/errands/${orderId}/pickup`, { method: 'PUT', headers: auth })
+  expect(claim.ok).toBeTruthy()
+  const pickup = await fetch(`${API}/api/orders/errands/${orderId}/pickup`, {
+    method: 'PUT',
+    headers: auth,
+  })
+  expect(pickup.ok).toBeTruthy()
 
   await page.goto('/login')
-  await page.getByPlaceholder('请输入注册手机号').fill(RIDER_PHONE)
-  await page.getByPlaceholder('请输入密码').fill(PASSWORD)
+  await page.getByPlaceholder('请输入注册手机号').fill(phone)
+  await page.getByPlaceholder('请输入密码').fill(TEST_PASSWORD)
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await expect(page).toHaveURL(/\/errands$/)
   await page.goto('/errands/mine')
@@ -81,8 +82,8 @@ test('wrong verify code is rejected', async ({ page }) => {
   await expect(page.locator('.el-message')).toContainText('核销码错误')
   await expect(card.getByText('配送中')).toBeVisible()
 
-  // cleanup: close the order so the shared seed rider is not left BUSY
-  await fetch(`http://localhost:8080/api/orders/errands/${orderId}/deliver`, {
+  // cleanup: close the order so the rider is not left BUSY
+  await fetch(`${API}/api/orders/errands/${orderId}/deliver`, {
     method: 'PUT',
     headers: auth,
     body: JSON.stringify({ verifyCode }),

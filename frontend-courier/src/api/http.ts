@@ -19,14 +19,16 @@ http.interceptors.request.use((config) => {
 let redirectingToLogin = false
 
 // Single place for error translation: the backend returns {code, data, message}
-// with HTTP 400 for business errors and 500 for unexpected ones.
+// with 400 for validation errors, 401 for bad credentials / expired token,
+// 403 for role violations and 409 for state conflicts.
 http.interceptors.response.use(
   (response) => response.data,
   (error: AxiosError<ApiErrorBody>) => {
     const status = error.response?.status
     const message = error.response?.data?.message || error.message || '请求失败'
+    const isLoginRequest = Boolean(error.config?.url?.includes('/api/login/'))
 
-    if (status === 401) {
+    if (status === 401 && !isLoginRequest) {
       clearAuth()
       if (!redirectingToLogin) {
         redirectingToLogin = true
@@ -35,7 +37,8 @@ http.interceptors.response.use(
           window.location.href = '/login'
         }, 300)
       }
-    } else if (status === 400) {
+    } else if (status === 400 || status === 401 || status === 403 || status === 409) {
+      // login failures (401) and business conflicts keep the backend wording
       ElMessage.error(message)
     } else {
       ElMessage.error(`服务异常：${message}`)
