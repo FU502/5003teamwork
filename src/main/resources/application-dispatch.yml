@@ -1,0 +1,10 @@
+dispatch:
+  errand-radius-km: 10
+  logistics-radius-km: 50
+  max-active-orders: 5
+  errand-base-fee: 8.00
+  errand-base-km: 3
+  errand-mid-price-per-km: 1.50
+  errand-long-price-per-km: 2.50
+  errand-buy-extra: 3.00
+  night-extra-rate: 0.20
