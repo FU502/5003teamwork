@@ -1,118 +1,262 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>用户中心 - 创建订单</title>
-    <link rel="stylesheet" href="style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Center - Create Order</title>
     <style>
-        .container { width: 500px; margin: 50px auto; }
-        .hidden { display: none; }
-        .nav-links { margin-bottom: 20px; text-align: center; }
-        .nav-links a { margin: 0 10px; color: #007bff; text-decoration: none; }
+        /* Force reset default margins/padding */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        /* Set background and center layout */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fa;
+            padding: 30px 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            height: fit-content;
+        }
+
+        /* Top navigation */
+        .nav-links {
+            margin-bottom: 25px;
+            text-align: center;
+            font-size: 15px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+        }
+        .nav-links a {
+            margin: 0 12px;
+            color: #007bff;
+            text-decoration: none;
+        }
+        .nav-links a:hover { text-decoration: underline; }
+        .nav-links a.logout { color: #f56c6c; }
+
+        /* Centered title */
+        h2 { text-align: center; margin-bottom: 20px; color: #333; font-size: 22px; }
+
+        h3 {
+            font-size: 16px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 8px;
+            margin-top: 25px;
+            margin-bottom: 15px;
+            color: #444;
+        }
+
+        /* Form controls */
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; color: #555; }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus, .form-group select:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+
+        /* Coordinate inline layout */
+        .coord-group { display: flex; gap: 15px; }
+        .coord-group .form-group { flex: 1; }
+
+        .hidden { display: none !important; }
+
+        /* Submit button */
+        button[type="submit"] {
+            width: 100%;
+            padding: 12px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 15px;
+            transition: background 0.2s;
+        }
+        button[type="submit"]:hover { background: #0056b3; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="nav-links">
-            <a href="order.html"><strong>创建订单</strong></a> | 
-            <a href="tracking.html">查看状态追踪</a>
+<div class="container">
+    <!-- Top navigation -->
+    <div class="nav-links">
+        <a href="order.html"><strong>Create Order</strong></a> |
+        <a href="tracking.html">Track Status</a> |
+        <a href="javascript:void(0)" onclick="logout()" class="logout">Logout</a>
+    </div>
+
+    <h2>Create New Order</h2>
+
+    <form id="orderForm">
+        <div class="form-group">
+            <label for="businessType">Order Type:</label>
+            <select id="businessType" onchange="toggleOrderType()">
+                <option value="0">Warehouse Logistics</option>
+                <option value="1">City Errand</option>
+            </select>
         </div>
-        <h2>创建新订单（物流/跑腿）</h2>
-        <form id="orderForm">
+
+        <h3>Pickup Information</h3>
+        <div class="form-group">
+            <label for="pickupRealAddress">Pickup Real Address:</label>
+            <input type="text" id="pickupRealAddress" required value="1 Queen's Road Central, Central">
+        </div>
+        <div class="coord-group">
             <div class="form-group">
-                <label for="orderType">订单类型：</label>
-                <select id="orderType" onchange="toggleOrderType()">
-                    <option value="1">仓储物流 (Logistics)</option>
-                    <option value="2">同城跑腿 (Errand)</option>
+                <label for="pickupLongitude">Pickup Longitude:</label>
+                <input type="number" step="0.0000001" id="pickupLongitude" required value="114.1582">
+            </div>
+            <div class="form-group">
+                <label for="pickupLatitude">Pickup Latitude:</label>
+                <input type="number" step="0.0000001" id="pickupLatitude" required value="22.2819">
+            </div>
+        </div>
+
+        <h3>Delivery Information</h3>
+        <div class="form-group">
+            <label for="deliveryRealAddress">Delivery Real Address:</label>
+            <input type="text" id="deliveryRealAddress" required value="500 Hennessy Road, Causeway Bay">
+        </div>
+        <div class="coord-group">
+            <div class="form-group">
+                <label for="deliveryLongitude">Delivery Longitude:</label>
+                <input type="number" step="0.0000001" id="deliveryLongitude" required value="114.185">
+            </div>
+            <div class="form-group">
+                <label for="deliveryLatitude">Delivery Latitude:</label>
+                <input type="number" step="0.0000001" id="deliveryLatitude" required value="22.28">
+            </div>
+        </div>
+
+        <div id="errandFields" class="hidden" style="background: #eef2f7; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
+            <div class="form-group">
+                <label for="errandType">Errand Type:</label>
+                <select id="errandType">
+                    <option value="send">Send (send)</option>
+                    <option value="buy">Buy (buy)</option>
+                    <option value="collect">Collect (collect)</option>
                 </select>
             </div>
             <div class="form-group">
-                <label for="senderAddress">寄件人地址 / 仓库：</label>
-                <input type="text" id="senderAddress" required placeholder="请输入寄件地址或出发仓库">
+                <label for="pickupCode">Pickup Note:</label>
+                <input type="text" id="pickupCode" placeholder="Optional">
             </div>
-            <div class="form-group">
-                <label for="receiverAddress">收件人地址：</label>
-                <input type="text" id="receiverAddress" required placeholder="请输入收件地址">
-            </div>
-            
-            <div id="errandFields" class="hidden" style="background: #eef2f7; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
-                <div class="form-group">
-                    <label for="errandType">跑腿类型：</label>
-                    <select id="errandType">
-                        <option value="buy">帮买 (Buy)</option>
-                        <option value="send">帮送 (Send)</option>
-                        <option value="fetch">帮取 (Fetch)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="pickupCode">取件备注 / 核销码信息：</label>
-                    <input type="text" id="pickupCode" placeholder="选填，如：门禁密码或取件暗号">
-                </div>
-            </div>
+        </div>
 
-            <div class="form-group">
-                <label for="cargoDesc">货物/跑腿内容描述：</label>
-                <input type="text" id="cargoDesc" required placeholder="例如：文件 1 份 / 电子配件 3 箱">
-            </div>
-            <button type="submit">提交订单并计算运费</button>
-        </form>
-    </div>
+        <div class="form-group" id="weightGroup">
+            <label for="weightKg">Item Weight (kg):</label>
+            <input type="number" step="0.1" id="weightKg" required value="5">
+        </div>
 
-    <script>
-        const BASE_URL = 'http://localhost:8080';
+        <div class="form-group">
+            <label for="itemDesc">Item / Errand Description:</label>
+            <input type="text" id="itemDesc" required value="One box of test heavy items">
+        </div>
 
-        function toggleOrderType() {
-            const orderType = document.getElementById('orderType').value;
-            const errandFields = document.getElementById('errandFields');
-            if (orderType === '2') {
-                errandFields.classList.remove('hidden');
-            } else {
-                errandFields.classList.add('hidden');
-            }
+        <button type="submit">Submit Order & Calculate Fee</button>
+    </form>
+</div>
+
+<script>
+    function logout() {
+        localStorage.clear();
+        window.location.href = 'index.html';
+    }
+
+    const BASE_URL = 'http://localhost:8080';
+
+    function toggleOrderType() {
+        const businessType = document.getElementById('businessType').value;
+        const errandFields = document.getElementById('errandFields');
+        const weightGroup = document.getElementById('weightGroup');
+        const weightInput = document.getElementById('weightKg');
+
+        if (businessType === '1') {
+            errandFields.classList.remove('hidden');
+            weightGroup.classList.add('hidden');
+            weightInput.removeAttribute('required');
+        } else {
+            errandFields.classList.add('hidden');
+            weightGroup.classList.remove('hidden');
+            weightInput.setAttribute('required', 'required');
+        }
+    }
+
+    // Initialize on page load
+    toggleOrderType();
+
+    document.getElementById('orderForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const token = localStorage.getItem('token');
+        if (!token) {
+            alert('Please log in to get a Token first!');
+            window.location.href = 'index.html';
+            return;
         }
 
-        document.getElementById('orderForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const token = localStorage.getItem('token');
-            
-            // 采用驼峰命名（camelCase）对接 Java Spring Boot 后端 DTO
-            const orderData = {
-                orderType: parseInt(document.getElementById('orderType').value),
-                senderAddress: document.getElementById('senderAddress').value,
-                receiverAddress: document.getElementById('receiverAddress').value,
-                cargoDesc: document.getElementById('cargoDesc').value
-            };
+        const businessType = document.getElementById('businessType').value;
 
-            if (orderData.orderType === 2) {
-                orderData.errandType = document.getElementById('errandType').value;
-                orderData.pickupCode = document.getElementById('pickupCode').value;
+        const orderData = {
+            businessType: businessType,
+            pickupRealAddress: document.getElementById('pickupRealAddress').value,
+            pickupLongitude: parseFloat(document.getElementById('pickupLongitude').value),
+            pickupLatitude: parseFloat(document.getElementById('pickupLatitude').value),
+            deliveryRealAddress: document.getElementById('deliveryRealAddress').value,
+            deliveryLongitude: parseFloat(document.getElementById('deliveryLongitude').value),
+            deliveryLatitude: parseFloat(document.getElementById('deliveryLatitude').value),
+            itemDesc: document.getElementById('itemDesc').value
+        };
+
+        if (businessType === '0') {
+            orderData.weightKg = parseFloat(document.getElementById('weightKg').value);
+        } else {
+            orderData.errandType = document.getElementById('errandType').value;
+            orderData.pickupCode = document.getElementById('pickupCode').value;
+        }
+
+        try {
+            const response = await fetch(`${BASE_URL}/api/orders/createOrder`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify(orderData)
+            });
+
+            const res = await response.json();
+
+            if (response.ok) {
+                const newOrderId = res.id || 'Unknown';
+                alert('Order created successfully! Order ID: ' + newOrderId);
+                window.location.href = 'tracking.html?id=' + newOrderId;
+            } else {
+                alert('Order creation failed: ' + (res.message || 'Unknown error'));
             }
-
-            try {
-                const response = await fetch(`${BASE_URL}/api/orders`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + token
-                    },
-                    body: JSON.stringify(orderData)
-                });
-                const res = await response.json();
-                const isSuccess = response.ok && (res.code === undefined || res.code === 200 || res.code === 0);
-
-                if (isSuccess) {
-                    const newOrderId = res.orderId || (res.data && (res.data.id || res.data.orderId)) || '8888';
-                    alert('下单成功！订单号: ' + newOrderId);
-                    window.location.href = 'tracking.html';
-                } else {
-                    alert('下单失败: ' + (res.message || res.msg || '未知错误'));
-                }
-            } catch (err) {
-                console.error(err);
-                alert('后端服务未响应（8080端口），已为您跳转至追踪页查看前端演示效果。');
-                window.location.href = 'tracking.html';
-            }
-        });
-    </script>
+        } catch (err) {
+            console.error(err);
+            alert('Network request failed, please check if the backend service is running. Error: ' + err.message);
+        }
+    });
+</script>
 </body>
 </html>
