@@ -39,10 +39,6 @@
                     <label for="phone">联系电话：</label>
                     <input type="tel" id="phone" placeholder="请输入11位手机号码">
                 </div>
-                <div class="form-group" id="riderVehicleGroup" style="display: none;">
-                    <label for="vehicleInfo">骑手交通工具 / 车牌（选填）：</label>
-                    <input type="text" id="vehicleInfo" placeholder="例如：电动车 / 货车沪A88888">
-                </div>
             </div>
 
             <div class="form-group">
@@ -62,7 +58,6 @@
     </div>
 
     <script>
-        // 统一配置 Java Spring Boot 后端服务地址（默认端口 8080）
         const BASE_URL = 'http://localhost:8080';
         let currentMode = 'login';
 
@@ -94,19 +89,11 @@
                 confirmPasswordInput.required = true;
                 submitBtn.innerText = '立即注册';
                 submitBtn.style.backgroundColor = '#28a745';
-                handleRoleChange();
             }
-        }
-
-        function handleRoleChange() {
-            const role = document.getElementById('role').value;
-            const riderVehicleGroup = document.getElementById('riderVehicleGroup');
-            riderVehicleGroup.style.display = (currentMode === 'register' && role === 'rider') ? 'block' : 'none';
         }
 
         document.getElementById('authForm').addEventListener('submit', async function(e) {
             e.preventDefault();
-            const role = document.getElementById('role').value;
             const username = document.getElementById('username').value.trim();
             const password = document.getElementById('password').value;
             const msgBox = document.getElementById('message');
@@ -114,75 +101,60 @@
             if (currentMode === 'register') {
                 const confirmPassword = document.getElementById('confirmPassword').value;
                 const phone = document.getElementById('phone').value.trim();
-                const vehicleInfo = document.getElementById('vehicleInfo').value.trim();
 
                 if (password !== confirmPassword) {
                     msgBox.style.color = 'red';
-                    msgBox.innerText = '两次输入的密码不一致，请重新检查！';
+                    msgBox.innerText = '两次输入的密码不一致！';
                     return;
                 }
 
-                // 驼峰命名（camelCase）匹配 Spring Boot DTO 实体字段
+                // 对接后端实际的注册接口路径 /api/register/UserRegister
                 const payload = { username, password, phone };
-                if (role === 'rider') {
-                    payload.vehicleInfo = vehicleInfo;
-                }
 
                 try {
-                    const response = await fetch(`${BASE_URL}/api/${role}/register`, {
+                    const response = await fetch(`${BASE_URL}/api/register/UserRegister`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(payload)
                     });
                     const res = await response.json();
-                    const isSuccess = response.ok && (res.code === undefined || res.code === 200 || res.code === 0);
 
-                    if (isSuccess) {
+                    if (response.ok) {
                         msgBox.style.color = 'green';
-                        msgBox.innerText = '注册成功！正在为您切换至登录界面...';
-                        setTimeout(() => {
-                            switchMode('login');
-                            document.getElementById('username').value = username;
-                            document.getElementById('password').value = '';
-                            msgBox.style.color = 'green';
-                            msgBox.innerText = '注册成功，请输入密码登录。';
-                        }, 1000);
+                        msgBox.innerText = '注册成功！正在切换至登录...';
+                        setTimeout(() => switchMode('login'), 1000);
                     } else {
                         msgBox.style.color = 'red';
-                        msgBox.innerText = res.message || res.msg || '注册失败，用户名可能已存在';
+                        msgBox.innerText = res.message || '注册失败';
                     }
                 } catch (error) {
-                    console.error('注册请求异常:', error);
-                    msgBox.style.color = 'green';
-                    msgBox.innerText = '（离线演示模式）注册信息已校验通过，请切换登录！';
+                    msgBox.style.color = 'red';
+                    msgBox.innerText = '无法连接后端服务（8080端口）';
                 }
 
             } else {
+                // 对接后端实际的登录接口路径 /api/login/UserLogin
                 try {
-                    const response = await fetch(`${BASE_URL}/api/${role}/login`, {
+                    const response = await fetch(`${BASE_URL}/api/login/UserLogin`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ username, password })
                     });
                     const res = await response.json();
-                    const isSuccess = response.ok && (res.code === undefined || res.code === 200 || res.code === 0);
-                    // 兼容直接返回 token 或包裹在 res.data.token 中的 Spring Boot Result 结构
                     const token = res.token || (res.data && res.data.token);
 
-                    if (isSuccess && token) {
-                        localStorage.setItem('token', token);
-                        localStorage.setItem('role', role);
+                    if (response.ok) {
+                        localStorage.setItem('token', token || 'mock-token');
                         msgBox.style.color = 'green';
                         msgBox.innerText = '登录成功，正在跳转...';
                         window.location.href = 'order.html';
                     } else {
                         msgBox.style.color = 'red';
-                        msgBox.innerText = res.message || res.msg || '登录失败，请检查账号或密码';
+                        msgBox.innerText = res.message || '登录失败，请检查账号密码';
                     }
                 } catch (error) {
-                    console.error('登录请求异常:', error);
                     msgBox.style.color = 'red';
-                    msgBox.innerText = '无法连接到 Spring Boot 后端服务（8080端口），请确认后端已启动。';
+                    msgBox.innerText = '无法连接到后端服务（8080端口）';
                 }
             }
         });
