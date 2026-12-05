@@ -17,12 +17,12 @@ const loading = ref(false)
 // Accounts created by db/generate_seed.py (see db/README.md)
 const demoAccounts: Record<Mode, Array<{ label: string; phone: string }>> = {
   rider: [
-    { label: '干线骑手 Demo North', phone: '19001000001' },
-    { label: '干线骑手 Demo Hub', phone: '19001000002' },
+    { label: '跑腿骑手 Demo North', phone: '19001000001' },
+    { label: '跑腿骑手 Demo Hub', phone: '19001000003' },
   ],
   courier: [
     { label: '末端快递员 Demo North', phone: '19002000002' },
-    { label: '末端快递员 Demo South', phone: '19002000001' },
+    { label: '末端快递员 Demo South', phone: '19002000003' },
   ],
 }
 
@@ -113,7 +113,7 @@ async function submit() {
       </el-form>
 
       <div class="login-demo">
-        <p class="login-demo__title">演示账号（密码均为 123456）</p>
+        <p class="login-demo__title">演示账号（密码均为 Demo5003!）</p>
         <div class="login-demo__list">
           <button
             v-for="item in demoAccounts[mode]"
