@@ -1,6 +1,7 @@
 -- MySQL migration. Apply once, after the team's base schema.
 -- delivery_order.id must be a signed BIGINT, as mapped by DeliveryOrder.
 ALTER TABLE delivery_order
+    MODIFY COLUMN status VARCHAR(32) NOT NULL,
     ADD COLUMN errand_type VARCHAR(16) NULL,
     ADD COLUMN pickup_code VARCHAR(255) NULL,
     ADD COLUMN verify_code VARCHAR(4) NULL;

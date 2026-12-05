@@ -30,7 +30,7 @@
 
 ## MySQL 迁移
 
-先在测试库导入 项目的基础建表 SQL，确认 `delivery_order.id` 使用有符号 `BIGINT`，且站点与线路字段允许跑腿单使用空值。再在所选数据库执行一次迁移，为订单表新增跑腿字段，并创建状态日志表和触发器。应用保持 `ddl-auto=none`。
+新建测试库时，从仓库根目录用 MySQL 客户端执行 `SOURCE db/init.sql`。它依次导入基础表和本迁移。数据库账号、配置和造数命令见 [数据库初始化与认证联调](db/README.md)。在确认基础表已存在的旧库中，可以按下面的命令单独执行一次迁移。应用保持 `ddl-auto=none`。
 
 ```sh
 mysql -u "$DB_USER" -p "$DB_NAME" < sql/order-workflow.sql

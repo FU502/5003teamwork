@@ -1,7 +1,9 @@
 package com.example._003.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -18,6 +20,9 @@ public class Courier {
     private String phone;
 
     private String name;
+    @JsonIgnore
+    @ToString.Exclude
+    @Column(nullable = false, length = 100)
     private String password;
 
     private String status;          // free / BUSY

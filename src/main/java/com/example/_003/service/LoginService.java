@@ -1,68 +1,59 @@
 package com.example._003.service;
-import com.example._003.dto.LoginResponse;
+
 import com.example._003.configure.OrderActor.Role;
-import com.example._003.entity.*;
-import com.example._003.repository.*;
+import com.example._003.dto.LoginResponse;
+import com.example._003.repository.AppUserRepository;
+import com.example._003.repository.CourierRepository;
+import com.example._003.repository.RiderRepository;
 import com.example._003.utils.JwtUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
 public class LoginService {
-
-    private final DeliveryOrderRepository orderRepo;
-    private final RiderRepository riderRepo;
-    private final DispatchRecordRepository dispatchRepo;
     private final AppUserRepository userRepo;
-    private final WarehouseRepository warehouseRepo;
-    private final PasswordEncoder passwordEncoder; // 注入 Bean
-    private final JwtUtil jwtUtil; // 注入 JwtUtil
+    private final RiderRepository riderRepo;
     private final CourierRepository courierRepo;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
 
-    public LoginResponse userLogin(String phone, String password){
-        AppUser appUser = userRepo.findByPhone(phone)
-                .orElseThrow(()->new RuntimeException("用户不存在，请注册"));
-
-        if(passwordEncoder.matches(password, appUser.getPassword())){
-            // 验证成功，生成 Token
-            LoginResponse loginResponse = new LoginResponse();
-            loginResponse.setUserID(appUser.getId());
-            loginResponse.setToken(jwtUtil.generateToken(appUser.getId(), Role.USER));
-            return loginResponse;
-        } else {
-            throw new RuntimeException("密码错误，请重试");
-        }
+    public LoginResponse userLogin(String phone, String password) {
+        var user = userRepo.findByPhone(loginPhone(phone, password)).orElseThrow(this::invalidCredentials);
+        return login(user.getId(), Role.USER, password, user.getPassword());
     }
 
     public LoginResponse riderLogin(String phone, String password) {
-        Rider rider = riderRepo.findByPhone(phone)
-                .orElseThrow(() -> new RuntimeException("手机号错误"));
-        if (passwordEncoder.matches(password, rider.getPassword())) {
-            // 验证成功，生成 Token
-            LoginResponse loginResponse = new LoginResponse();
-            loginResponse.setUserID(rider.getId());
-            loginResponse.setToken(jwtUtil.generateToken(rider.getId(), Role.RIDER));
-            return loginResponse;
-        } else {
-            throw new RuntimeException("密码错误");
-        }
+        var rider = riderRepo.findByPhone(loginPhone(phone, password)).orElseThrow(this::invalidCredentials);
+        return login(rider.getId(), Role.RIDER, password, rider.getPassword());
     }
 
     public LoginResponse courierLogin(String phone, String password) {
-        Courier courier = courierRepo.findByPhone(phone)
-                .orElseThrow(() -> new RuntimeException("快递员账号不存在，请先注册"));
-
-        if (passwordEncoder.matches(password, courier.getPassword())) {
-            // 验证成功，生成 Token
-            LoginResponse loginResponse = new LoginResponse();
-            loginResponse.setUserID(courier.getId());
-            loginResponse.setToken(jwtUtil.generateToken(courier.getId(), Role.COURIER));
-            return loginResponse;
-        } else {
-            throw new RuntimeException("密码错误，请重试");
-        }
+        var courier = courierRepo.findByPhone(loginPhone(phone, password)).orElseThrow(this::invalidCredentials);
+        return login(courier.getId(), Role.COURIER, password, courier.getPassword());
     }
 
+    private String loginPhone(String phone, String password) {
+        if (phone == null || phone.isBlank() || !AccountInput.validPassword(password)) {
+            throw invalidCredentials();
+        }
+        return phone.strip();
+    }
+
+    private LoginResponse login(long id, Role role, String password, String hash) {
+        if (hash == null || !passwordEncoder.matches(password, hash)) {
+            throw invalidCredentials();
+        }
+        LoginResponse result = new LoginResponse();
+        result.setUserID(id);
+        result.setToken(jwtUtil.generateToken(id, role));
+        return result;
+    }
+
+    private ResponseStatusException invalidCredentials() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "手机号或密码错误");
+    }
 }

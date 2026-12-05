@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import static org.springframework.security.config.Customizer.withDefaults;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -41,7 +42,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/courier", "/api/courier/**").hasRole("COURIER")
                         .requestMatchers("/api/orders", "/api/orders/**").authenticated()
-                        .requestMatchers("/api/**", "/error").permitAll()
+                        .requestMatchers("/api/login/**", "/api/register/**", "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/warehouse/getWarehouse").permitAll()
+                        .requestMatchers("/api/Manager/**").denyAll()
                         .anyRequest().authenticated()
                 )
                 // 将 JWT 过滤器放到 UsernamePasswordAuthenticationFilter 之前

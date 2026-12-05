@@ -3,11 +3,8 @@ package com.example._003.controller;
 import com.example._003.dto.LoginRequest;
 import com.example._003.dto.LoginResponse;
 import lombok.RequiredArgsConstructor;
-import org.aspectj.lang.annotation.DeclareError;
 import org.springframework.web.bind.annotation.*;
-import com.example._003.entity.*;
-import com.example._003.service.*;
-import java.util.List;
+import com.example._003.service.LoginService;
 
 @RestController
 @RequestMapping("/api/login")

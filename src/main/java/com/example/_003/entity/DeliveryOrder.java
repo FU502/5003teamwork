@@ -81,6 +81,7 @@ public class DeliveryOrder {
     // DELIVERING 送货中
     // DELIVERED 已送达
     // CANCELLED 已取消
+    @Column(length = 32, nullable = false)
     private String status;
 
     @Column(name = "rider_id")
@@ -95,9 +96,10 @@ public class DeliveryOrder {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Column(length = 1000)
     private String route;
 
-    @Column(name = "nf_route")
+    @Column(name = "nf_route", length = 1000)
     private String nfRoute;
 
     @Column(name = "current_position")

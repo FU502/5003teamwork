@@ -76,7 +76,6 @@ public class OrderService {
         deliveryOrder.setDeliveryLongitude(order.getDeliveryLongitude());
         deliveryOrder.setDeliveryLatitude(order.getDeliveryLatitude());
 
-        deliveryOrder.setRiderId(-1L);
         deliveryOrder.setCreatedAt(LocalDateTime.now());
         deliveryOrder.setUpdatedAt(deliveryOrder.getCreatedAt());
 
@@ -320,7 +319,7 @@ public class OrderService {
             }
 
             order.setCurrentPosition(record.getEndPosition());
-            order.setRiderId(-1L);
+            order.setRiderId(null);
             order.setUpdatedAt(now);
             if (nodes.length == 2) {
                 order.setNfRoute("");
