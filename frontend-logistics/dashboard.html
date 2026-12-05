@@ -1,123 +1,130 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>物流接口联调与测试面板</title>
+    <title>Logistics API Integration & Testing Panel</title>
     <style>
         body { font-family: sans-serif; background-color: #f5f7fa; padding: 20px; }
         .container { width: 600px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 12px 0 rgba(0,0,0,.1); margin: 0 auto; }
         .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 14px; }
         .form-group input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #dcdfe6; border-radius: 4px; }
+        .row { display: flex; gap: 10px; }
+        .row .form-group { flex: 1; }
         button { width: 100%; padding: 10px; background-color: #409eff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
         button:hover { background-color: #66b1ff; }
         .result-box { margin-top: 20px; background: #f8f9fa; padding: 15px; border-radius: 4px; border: 1px solid #e4e7ed; }
-        pre { white-space: pre-wrap; word-wrap: break-word; margin: 0; color: #333; }
+        pre { white-space: pre-wrap; word-wrap: break-word; margin: 0; color: #333; font-size: 13px; }
+        h3 { font-size: 15px; border-bottom: 1px solid #eee; padding-bottom: 5px; margin-top: 20px; }
     </style>
 </head>
 <body>
-    <div class="container dashboard-container">
-        <h2>创建订单（物流运送）接口测试</h2>
-        
-        <div class="form-group">
-            <label>用户 ID (从登录 localStorage 获取)：</label>
-            <input type="number" id="userId" placeholder="例如：3">
-        </div>
+<div class="container dashboard-container">
+    <h2>Create Order (Logistics) API Test</h2>
 
+    <h3>Pickup Information</h3>
+    <div class="form-group">
+        <label>Pickup Real Address (pickupRealAddress):</label>
+        <input type="text" id="pickupRealAddress" value="1 Queen's Road Central, Central" placeholder="e.g., 1 Queen's Road Central, Central">
+    </div>
+    <div class="row">
         <div class="form-group">
-            <label>起始站点名称 (pickupAddress)：</label>
-            <input type="text" id="pickupAddress" placeholder="例如：尖沙咀">
+            <label>Pickup Longitude (pickupLongitude):</label>
+            <input type="number" step="0.0000001" id="pickupLongitude" value="114.1582">
         </div>
-        
         <div class="form-group">
-            <label>目的站点名称 (deliveryAddress)：</label>
-            <input type="text" id="deliveryAddress" placeholder="例如：中西区">
-        </div>
-        
-        <div class="form-group">
-            <label>货物描述 (itemDesc)：</label>
-            <input type="text" id="itemDesc" placeholder="例如：一箱重物">
-        </div>
-
-        <div class="form-group">
-            <label>货物重量/kg (weightKg)：</label>
-            <input type="number" step="0.1" id="weightKg" placeholder="例如：50.0">
-        </div>
-        
-        <!-- 隐藏 businessType，默认传 0 -->
-        <input type="hidden" id="businessType" value="0">
-
-        <button id="testApiBtn">测试调用创建订单接口</button>
-
-        <div class="result-box">
-            <strong>接口返回结果：</strong>
-            <pre id="apiResult">等待发起请求...</pre>
+            <label>Pickup Latitude (pickupLatitude):</label>
+            <input type="number" step="0.0000001" id="pickupLatitude" value="22.2819">
         </div>
     </div>
 
-    <script>
-        // 页面加载时，尝试自动从 localStorage 读取 userId 和 token
-        window.onload = function() {
-            const savedUserId = localStorage.getItem('userId');
-            if (savedUserId) {
-                document.getElementById('userId').value = savedUserId;
-            }
+    <h3>Delivery Information</h3>
+    <div class="form-group">
+        <label>Delivery Real Address (deliveryRealAddress):</label>
+        <input type="text" id="deliveryRealAddress" value="500 Hennessy Road, Causeway Bay" placeholder="e.g., 500 Hennessy Road, Causeway Bay">
+    </div>
+    <div class="row">
+        <div class="form-group">
+            <label>Delivery Longitude (deliveryLongitude):</label>
+            <input type="number" step="0.0000001" id="deliveryLongitude" value="114.185">
+        </div>
+        <div class="form-group">
+            <label>Delivery Latitude (deliveryLatitude):</label>
+            <input type="number" step="0.0000001" id="deliveryLatitude" value="22.28">
+        </div>
+    </div>
+
+    <h3>Item Information</h3>
+    <div class="form-group">
+        <label>Item Description (itemDesc):</label>
+        <input type="text" id="itemDesc" value="One box of test heavy items" placeholder="e.g., One box of heavy items">
+    </div>
+    <div class="form-group">
+        <label>Item Weight / kg (weightKg):</label>
+        <input type="number" step="0.1" id="weightKg" value="5" placeholder="e.g., 50.0">
+    </div>
+
+    <!-- Hidden businessType, defaults to 0 -->
+    <input type="hidden" id="businessType" value="0">
+
+    <button id="testApiBtn">Test Create Order API</button>
+
+    <div class="result-box">
+        <strong>API Response:</strong>
+        <pre id="apiResult">Waiting for request...</pre>
+    </div>
+</div>
+
+<script>
+    document.getElementById('testApiBtn').addEventListener('click', async function() {
+        // Get Token
+        const token = localStorage.getItem('token');
+
+        if (!token) {
+            document.getElementById('apiResult').innerText = 'Error: Token not found.\nPlease log in via the Vue login page, or run this in the console:\nlocalStorage.setItem("token", "your_real_token");';
+            return;
+        }
+
+        // Strictly matching the backend CreateOrderRequest
+        const payload = {
+            businessType: document.getElementById('businessType').value, // "0"
+            pickupRealAddress: document.getElementById('pickupRealAddress').value,
+            pickupLongitude: parseFloat(document.getElementById('pickupLongitude').value),
+            pickupLatitude: parseFloat(document.getElementById('pickupLatitude').value),
+            deliveryRealAddress: document.getElementById('deliveryRealAddress').value,
+            deliveryLongitude: parseFloat(document.getElementById('deliveryLongitude').value),
+            deliveryLatitude: parseFloat(document.getElementById('deliveryLatitude').value),
+            itemDesc: document.getElementById('itemDesc').value,
+            weightKg: parseFloat(document.getElementById('weightKg').value)
         };
 
-        document.getElementById('testApiBtn').addEventListener('click', async function() {
-            // 1. 获取输入框的值
-            const userId = parseInt(document.getElementById('userId').value);
-            const pickupAddress = document.getElementById('pickupAddress').value;
-            const deliveryAddress = document.getElementById('deliveryAddress').value;
-            const itemDesc = document.getElementById('itemDesc').value;
-            const weightKg = parseFloat(document.getElementById('weightKg').value);
-            const businessType = document.getElementById('businessType').value;
+        const apiUrl = 'http://localhost:8080/api/orders/createOrder';
 
-            // 获取 Token (注意：你需要先用真正的 Vue 页面登录一次，或者手动在控制台存 token)
-            const token = localStorage.getItem('token'); 
+        try {
+            document.getElementById('apiResult').innerText = 'Requesting...';
 
-            if (!token) {
-                document.getElementById('apiResult').innerText = '错误：未找到 Token，请先登录！';
-                return;
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify(payload)
+            });
+
+            // Handle errors
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
             }
 
-            // 2. 按照文档要求拼装 Body 数据
-            const payload = {
-                userId: userId,
-                businessType: businessType,
-                pickupAddress: pickupAddress,
-                deliveryAddress: deliveryAddress,
-                itemDesc: itemDesc,
-                weightKg: weightKg
-            };
+            const result = await response.json();
+            document.getElementById('apiResult').innerText = 'Order created successfully!\n' + JSON.stringify(result, null, 2);
 
-            // 3. 后端真实路径
-            const apiUrl = 'http://localhost:8080/api/orders/createOrder'; 
-
-            try {
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + token // JWT鉴权
-                    },
-                    body: JSON.stringify(payload) 
-                });
-                
-                // 文档第四部分：处理 400 和 500 错误
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    // 提取后端定义的 message 提示
-                    throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
-                }
-
-                const result = await response.json();
-                document.getElementById('apiResult').innerText = JSON.stringify(result, null, 2);
-                
-            } catch (error) {
-                document.getElementById('apiResult').innerText = '请求失败: \n' + error.message;
-            }
-        });
-    </script>
+        } catch (error) {
+            document.getElementById('apiResult').innerText = 'Request failed: \n' + error.message;
+        }
+    });
+</script>
 </body>
 </html>
