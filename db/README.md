@@ -1,47 +1,50 @@
-# 数据库初始化与认证联调
+# db · 建库脚本
 
-从仓库根目录执行。需要 MySQL 8.4、Python 3 和 JDK。以下示例使用 PowerShell 7 和 JDK 21，仓库配置的 JDK 27 可省略 `-Djava.version=21`。
+## 为什么有这份脚本
 
-```powershell
-mysql -u root -p -e "CREATE DATABASE teamwork CHARACTER SET utf8mb4"
-mysql --default-character-set=utf8mb4 -u root -p teamwork -e "SOURCE db/init.sql"
+`application.properties` 里是 `spring.jpa.hibernate.ddl-auto=none`，也就是 **Hibernate 不会自动建表**，
+而 main 分支此前没有任何 `.sql` 文件，任何人拉下代码都无法启动。这里补上合并版建表脚本。
 
-$seedFile = Join-Path $env:TEMP '5003-seed.sql'
-python db/generate_seed.py --orders 500 --output $seedFile
-mysql --default-character-set=utf8mb4 -u root -p teamwork -e "SOURCE $($seedFile.Replace('\','/'))"
+## 文件
 
-$env:DB_URL = 'jdbc:mysql://localhost:3306/teamwork'
-$env:DB_USER = '数据库账号'
-$env:DB_PASSWORD = Read-Host '数据库密码' -MaskInput
-$env:APP_JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-.\mvnw.cmd '-Djava.version=21' spring-boot:run
+| 文件 | 内容 |
+|---|---|
+| `schema.sql` | 9 张表的 DDL（含索引、外键、CHECK 约束） |
+| `seed.sql` | 6 个站点/枢纽的拓扑与经纬度，`findRoute()` 依赖它 |
+
+## 用法
+
+```bash
+mysql -u root -p test < db/schema.sql
+mysql -u root -p test < db/seed.sql
 ```
 
-`db/init.sql` 依次运行基础建表和订单迁移，由迁移负责建立状态日志及触发器。从空库初始化时执行一次。对已有共享库，先核对当前表结构、历史状态以及旧的 `rider_id = -1` 记录，再编写迁移。
+脚本幂等：`schema.sql` 开头会按依赖顺序 `DROP TABLE IF EXISTS`，可反复执行。
 
-造数脚本使用固定随机种子，两类订单各占一半。已送达订单经过合法状态转换，日志由 MySQL 触发器写入。日志时间记录导入时的触发事件时间，订单和任务时间为模拟业务时间。压测时可在独立空库用 `--orders 100000` 生成 10 万笔订单。
+> 数据库名沿用 `application.properties` 里的 `test`。
+> 建议后续改成 `sdsc5003`，但那需要同步修改配置文件，留给团队统一决定。
 
-| 角色 | 手机号 | 测试密码 |
-| --- | --- | --- |
-| 普通用户 | 19000000001 | Demo5003! |
-| 干线骑手（Demo North） | 19001000001 | Demo5003! |
-| 末端快递员（Demo North） | 19002000002 | Demo5003! |
+## 与 `member1/database-auth` 分支 schema 的差异
 
-## 认证接口
+成员的 schema 是在 Courier 子系统合并前写的，两者不能直接互换：
 
-| 角色 | 注册 | 登录 |
-| --- | --- | --- |
-| 用户 | `POST /api/register/UserRegister` | `POST /api/login/UserLogin` |
-| 骑手 | `POST /api/register/RiderRegister` | `POST /api/login/RiderLogin` |
-| 快递员 | `POST /api/register/CourierRegister` | `POST /api/login/CourierLogin` |
+| 差异 | 说明 |
+|---|---|
+| 新增 `courier`、`courier_task` 两张表 | CourierService 需要 |
+| `delivery_order` 新增 8 列 | `pickup_real_address`、4 个经纬度、`pickup_warehouse_id`、`delivery_warehouse_id`、`delivery_real_address` |
+| `status` 列加宽到 `VARCHAR(32)` | `WAITING_DELIVERY_COURIER` 有 22 个字符，原来 `VARCHAR(20)` 会截断 |
+| `delivery_order.rider_id` **去掉外键** | Java 代码用 `-1` 表示「未分配」，有外键时插入会失败 |
+| 保留 `order_status_log`、`errand_order_detail` | 成员1 设计的审计表与跑腿扩展表，目前 Java 尚未使用 |
+| 增加查询索引 | `(status, current_position, next_position)` 等，配合第 6 节的索引策略 |
 
-登录请求使用 `phone`、`password`，响应字段为 `UserID` 和 `token`。注册可同时传 `name`，骑手与快递员还需传仓库名 `position`，站点列表可从 `GET /api/warehouse/getWarehouse` 获取。受保护接口用 `Authorization: Bearer <token>`。无凭证或密码错误返回 401，权限不足返回 403，同一角色手机号重复返回 409。仓库管理写入接口当前禁用，开发仓库可在初始化时导入。
+## 账号与数据
 
-## 验证
+表里不写死任何密码哈希。用户、骑手、跑腿员一律走注册接口生成 BCrypt：
 
-```powershell
-.\mvnw.cmd '-Djava.version=21' test
-python db/smoke_workflows.py --base-url http://127.0.0.1:8080
+```bash
+curl -X POST http://localhost:8080/api/register/CourierRegister \
+  -H "Content-Type: application/json" \
+  -d '{"phone":"13900139002","password":"123456","name":"Courier2","position":"中环站"}'
 ```
 
-HTTP 验证需要在已导入模拟数据的独立测试库运行，因为它会新建账号和订单。流程覆盖三类账号、权限隔离、跨站物流、跑腿核销及重复接单。报告材料见[数据库设计与范式分析](../docs/database-design.md)。
+订单通过 `POST /api/orders/createOrder` 创建，传真实地址与经纬度，后端用 Haversine 自动匹配最近站点并计算路线与费用。
