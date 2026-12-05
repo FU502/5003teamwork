@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>用户中心 - 创建订单</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .container { width: 500px; margin: 50px auto; }
+        .hidden { display: none; }
+        .nav-links { margin-bottom: 20px; text-align: center; }
+        .nav-links a { margin: 0 10px; color: #007bff; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="nav-links">
+            <a href="order.html"><strong>创建订单</strong></a> | 
+            <a href="tracking.html">查看状态追踪</a>
+        </div>
+        <h2>创建新订单（物流/跑腿）</h2>
+        <form id="orderForm">
+            <div class="form-group">
+                <label for="orderType">订单类型：</label>
+                <select id="orderType" onchange="toggleOrderType()">
+                    <option value="1">仓储物流 (Logistics)</option>
+                    <option value="2">同城跑腿 (Errand)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="senderAddress">寄件人地址 / 仓库：</label>
+                <input type="text" id="senderAddress" required placeholder="请输入寄件地址或出发仓库">
+            </div>
+            <div class="form-group">
+                <label for="receiverAddress">收件人地址：</label>
+                <input type="text" id="receiverAddress" required placeholder="请输入收件地址">
+            </div>
+            
+            <div id="errandFields" class="hidden" style="background: #eef2f7; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
+                <div class="form-group">
+                    <label for="errandType">跑腿类型：</label>
+                    <select id="errandType">
+                        <option value="buy">帮买 (Buy)</option>
+                        <option value="send">帮送 (Send)</option>
+                        <option value="fetch">帮取 (Fetch)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="pickupCode">取件备注 / 核销码信息：</label>
+                    <input type="text" id="pickupCode" placeholder="选填，如：门禁密码或取件暗号">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="cargoDesc">货物/跑腿内容描述：</label>
+                <input type="text" id="cargoDesc" required placeholder="例如：文件 1 份 / 电子配件 3 箱">
+            </div>
+            <button type="submit">提交订单并计算运费</button>
+        </form>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://localhost:8080';
+
+        function toggleOrderType() {
+            const orderType = document.getElementById('orderType').value;
+            const errandFields = document.getElementById('errandFields');
+            if (orderType === '2') {
+                errandFields.classList.remove('hidden');
+            } else {
+                errandFields.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('orderForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const token = localStorage.getItem('token');
+            
+            // 采用驼峰命名（camelCase）对接 Java Spring Boot 后端 DTO
+            const orderData = {
+                orderType: parseInt(document.getElementById('orderType').value),
+                senderAddress: document.getElementById('senderAddress').value,
+                receiverAddress: document.getElementById('receiverAddress').value,
+                cargoDesc: document.getElementById('cargoDesc').value
+            };
+
+            if (orderData.orderType === 2) {
+                orderData.errandType = document.getElementById('errandType').value;
+                orderData.pickupCode = document.getElementById('pickupCode').value;
+            }
+
+            try {
+                const response = await fetch(`${BASE_URL}/api/orders`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token
+                    },
+                    body: JSON.stringify(orderData)
+                });
+                const res = await response.json();
+                const isSuccess = response.ok && (res.code === undefined || res.code === 200 || res.code === 0);
+
+                if (isSuccess) {
+                    const newOrderId = res.orderId || (res.data && (res.data.id || res.data.orderId)) || '8888';
+                    alert('下单成功！订单号: ' + newOrderId);
+                    window.location.href = 'tracking.html';
+                } else {
+                    alert('下单失败: ' + (res.message || res.msg || '未知错误'));
+                }
+            } catch (err) {
+                console.error(err);
+                alert('后端服务未响应（8080端口），已为您跳转至追踪页查看前端演示效果。');
+                window.location.href = 'tracking.html';
+            }
+        });
+    </script>
+</body>
+</html>

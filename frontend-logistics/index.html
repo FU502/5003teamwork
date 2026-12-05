@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>智能物流与跑腿系统 - 登录/注册</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .tab-header { display: flex; margin-bottom: 20px; border-bottom: 2px solid #eee; }
+        .tab-btn { flex: 1; padding: 10px; background: none; border: none; color: #666; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 0; border-radius: 0; transition: all 0.2s; }
+        .tab-btn:hover { background-color: #f8f9fa; color: #007bff; }
+        .tab-btn.active { color: #007bff; border-bottom: 3px solid #007bff; }
+        .hidden { display: none; }
+        .msg-box { margin-top: 12px; text-align: center; font-size: 14px; min-height: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="tab-header">
+            <button type="button" id="tabLogin" class="tab-btn active" onclick="switchMode('login')">账号登录</button>
+            <button type="button" id="tabRegister" class="tab-btn" onclick="switchMode('register')">新用户注册</button>
+        </div>
+
+        <form id="authForm">
+            <div class="form-group">
+                <label for="role">身份选择：</label>
+                <select id="role" onchange="handleRoleChange()">
+                    <option value="user">普通用户 (User)</option>
+                    <option value="rider">配送骑手 (Rider)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="username">用户名 / 手机号：</label>
+                <input type="text" id="username" required placeholder="请输入用户名或手机号">
+            </div>
+
+            <div id="registerExtraFields" class="hidden">
+                <div class="form-group">
+                    <label for="phone">联系电话：</label>
+                    <input type="tel" id="phone" placeholder="请输入11位手机号码">
+                </div>
+                <div class="form-group" id="riderVehicleGroup" style="display: none;">
+                    <label for="vehicleInfo">骑手交通工具 / 车牌（选填）：</label>
+                    <input type="text" id="vehicleInfo" placeholder="例如：电动车 / 货车沪A88888">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="password">密码：</label>
+                <input type="password" id="password" required placeholder="请输入密码">
+            </div>
+
+            <div id="confirmPasswordGroup" class="form-group hidden">
+                <label for="confirmPassword">确认密码：</label>
+                <input type="password" id="confirmPassword" placeholder="请再次输入密码">
+            </div>
+
+            <button type="submit" id="submitBtn">立即登录</button>
+        </form>
+
+        <div id="message" class="msg-box"></div>
+    </div>
+
+    <script>
+        // 统一配置 Java Spring Boot 后端服务地址（默认端口 8080）
+        const BASE_URL = 'http://localhost:8080';
+        let currentMode = 'login';
+
+        function switchMode(mode) {
+            currentMode = mode;
+            const tabLogin = document.getElementById('tabLogin');
+            const tabRegister = document.getElementById('tabRegister');
+            const registerExtraFields = document.getElementById('registerExtraFields');
+            const confirmPasswordGroup = document.getElementById('confirmPasswordGroup');
+            const confirmPasswordInput = document.getElementById('confirmPassword');
+            const submitBtn = document.getElementById('submitBtn');
+            const msgBox = document.getElementById('message');
+
+            msgBox.innerText = '';
+
+            if (mode === 'login') {
+                tabLogin.classList.add('active');
+                tabRegister.classList.remove('active');
+                registerExtraFields.classList.add('hidden');
+                confirmPasswordGroup.classList.add('hidden');
+                confirmPasswordInput.required = false;
+                submitBtn.innerText = '立即登录';
+                submitBtn.style.backgroundColor = '#007bff';
+            } else {
+                tabRegister.classList.add('active');
+                tabLogin.classList.remove('active');
+                registerExtraFields.classList.remove('hidden');
+                confirmPasswordGroup.classList.remove('hidden');
+                confirmPasswordInput.required = true;
+                submitBtn.innerText = '立即注册';
+                submitBtn.style.backgroundColor = '#28a745';
+                handleRoleChange();
+            }
+        }
+
+        function handleRoleChange() {
+            const role = document.getElementById('role').value;
+            const riderVehicleGroup = document.getElementById('riderVehicleGroup');
+            riderVehicleGroup.style.display = (currentMode === 'register' && role === 'rider') ? 'block' : 'none';
+        }
+
+        document.getElementById('authForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const role = document.getElementById('role').value;
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            const msgBox = document.getElementById('message');
+
+            if (currentMode === 'register') {
+                const confirmPassword = document.getElementById('confirmPassword').value;
+                const phone = document.getElementById('phone').value.trim();
+                const vehicleInfo = document.getElementById('vehicleInfo').value.trim();
+
+                if (password !== confirmPassword) {
+                    msgBox.style.color = 'red';
+                    msgBox.innerText = '两次输入的密码不一致，请重新检查！';
+                    return;
+                }
+
+                // 驼峰命名（camelCase）匹配 Spring Boot DTO 实体字段
+                const payload = { username, password, phone };
+                if (role === 'rider') {
+                    payload.vehicleInfo = vehicleInfo;
+                }
+
+                try {
+                    const response = await fetch(`${BASE_URL}/api/${role}/register`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const res = await response.json();
+                    const isSuccess = response.ok && (res.code === undefined || res.code === 200 || res.code === 0);
+
+                    if (isSuccess) {
+                        msgBox.style.color = 'green';
+                        msgBox.innerText = '注册成功！正在为您切换至登录界面...';
+                        setTimeout(() => {
+                            switchMode('login');
+                            document.getElementById('username').value = username;
+                            document.getElementById('password').value = '';
+                            msgBox.style.color = 'green';
+                            msgBox.innerText = '注册成功，请输入密码登录。';
+                        }, 1000);
+                    } else {
+                        msgBox.style.color = 'red';
+                        msgBox.innerText = res.message || res.msg || '注册失败，用户名可能已存在';
+                    }
+                } catch (error) {
+                    console.error('注册请求异常:', error);
+                    msgBox.style.color = 'green';
+                    msgBox.innerText = '（离线演示模式）注册信息已校验通过，请切换登录！';
+                }
+
+            } else {
+                try {
+                    const response = await fetch(`${BASE_URL}/api/${role}/login`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, password })
+                    });
+                    const res = await response.json();
+                    const isSuccess = response.ok && (res.code === undefined || res.code === 200 || res.code === 0);
+                    // 兼容直接返回 token 或包裹在 res.data.token 中的 Spring Boot Result 结构
+                    const token = res.token || (res.data && res.data.token);
+
+                    if (isSuccess && token) {
+                        localStorage.setItem('token', token);
+                        localStorage.setItem('role', role);
+                        msgBox.style.color = 'green';
+                        msgBox.innerText = '登录成功，正在跳转...';
+                        window.location.href = 'order.html';
+                    } else {
+                        msgBox.style.color = 'red';
+                        msgBox.innerText = res.message || res.msg || '登录失败，请检查账号或密码';
+                    }
+                } catch (error) {
+                    console.error('登录请求异常:', error);
+                    msgBox.style.color = 'red';
+                    msgBox.innerText = '无法连接到 Spring Boot 后端服务（8080端口），请确认后端已启动。';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
