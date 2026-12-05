@@ -35,7 +35,6 @@
                 <input type="text" id="receiverAddress" required placeholder="请输入收件地址">
             </div>
             
-            <!-- 跑腿单专属扩展字段 -->
             <div id="errandFields" class="hidden" style="background: #eef2f7; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
                 <div class="form-group">
                     <label for="errandType">跑腿类型：</label>
@@ -60,6 +59,8 @@
     </div>
 
     <script>
+        const BASE_URL = 'http://localhost:8080';
+
         function toggleOrderType() {
             const orderType = document.getElementById('orderType').value;
             const errandFields = document.getElementById('errandFields');
@@ -74,20 +75,21 @@
             e.preventDefault();
             const token = localStorage.getItem('token');
             
+            // 采用驼峰命名（camelCase）对接 Java Spring Boot 后端 DTO
             const orderData = {
-                order_type: parseInt(document.getElementById('orderType').value),
-                sender_address: document.getElementById('senderAddress').value,
-                receiver_address: document.getElementById('receiverAddress').value,
-                cargo_desc: document.getElementById('cargoDesc').value,
+                orderType: parseInt(document.getElementById('orderType').value),
+                senderAddress: document.getElementById('senderAddress').value,
+                receiverAddress: document.getElementById('receiverAddress').value,
+                cargoDesc: document.getElementById('cargoDesc').value
             };
 
-            if (orderData.order_type === 2) {
-                orderData.errand_type = document.getElementById('errandType').value;
-                orderData.pickup_code = document.getElementById('pickupCode').value;
+            if (orderData.orderType === 2) {
+                orderData.errandType = document.getElementById('errandType').value;
+                orderData.pickupCode = document.getElementById('pickupCode').value;
             }
 
             try {
-                const response = await fetch('http://localhost:3000/api/orders', {
+                const response = await fetch(`${BASE_URL}/api/orders`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -95,17 +97,19 @@
                     },
                     body: JSON.stringify(orderData)
                 });
-                const result = await response.json();
-                if (response.ok) {
-                    alert('下单成功！订单号: ' + (result.orderId || '8888'));
-                    // 下单成功后自动跳转到追踪页
+                const res = await response.json();
+                const isSuccess = response.ok && (res.code === undefined || res.code === 200 || res.code === 0);
+
+                if (isSuccess) {
+                    const newOrderId = res.orderId || (res.data && (res.data.id || res.data.orderId)) || '8888';
+                    alert('下单成功！订单号: ' + newOrderId);
                     window.location.href = 'tracking.html';
                 } else {
-                    alert('下单失败: ' + (result.message || '未知错误'));
+                    alert('下单失败: ' + (res.message || res.msg || '未知错误'));
                 }
             } catch (err) {
                 console.error(err);
-                alert('网络异常，下单成功（已为您跳转至追踪页查看演示）');
+                alert('后端服务未响应（8080端口），已为您跳转至追踪页查看前端演示效果。');
                 window.location.href = 'tracking.html';
             }
         });

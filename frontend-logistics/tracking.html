@@ -20,45 +20,59 @@
         <h2>我的订单与状态追踪</h2>
         <button onclick="loadMyOrders()" style="background-color: #28a745; margin-bottom: 15px;">刷新订单状态列表</button>
         <div id="orderListContainer">
-            <div class="order-card">点击上方按钮加载或刷新订单数据。</div>
+            <div class="order-card">正在加载订单数据...</div>
         </div>
     </div>
 
     <script>
+        const BASE_URL = 'http://localhost:8080';
+
         async function loadMyOrders() {
             const token = localStorage.getItem('token');
             const container = document.getElementById('orderListContainer');
             container.innerHTML = '<div class="order-card">正在获取最新订单状态...</div>';
 
             try {
-                const response = await fetch('http://localhost:3000/api/orders/my', {
+                const response = await fetch(`${BASE_URL}/api/orders/my`, {
                     headers: { 'Authorization': 'Bearer ' + token }
                 });
                 
                 if (!response.ok) {
                     throw new Error('接口未就绪，切换至本地演示数据');
                 }
-                const orders = await response.json();
+                const res = await response.json();
+                // 兼容直接返回数组或包裹在 Spring Boot Result.data 中的列表
+                const orders = Array.isArray(res) ? res : (res.data || []);
                 
+                if (orders.length === 0) {
+                    container.innerHTML = '<div class="order-card">暂无订单记录，快去创建第一笔订单吧！</div>';
+                    return;
+                }
+
                 container.innerHTML = '';
                 orders.forEach(order => {
+                    // 双命名兼容读取（驼峰优先，兼容下划线）
+                    const orderType = order.orderType ?? order.order_type;
+                    const sender = order.senderAddress || order.sender_address || '未填写';
+                    const receiver = order.receiverAddress || order.receiver_address || '未填写';
+                    const createdTime = order.createdTime || order.created_time || '刚刚';
+
                     container.innerHTML += `
                         <div class="order-card">
-                            <strong>订单 #${order.id}</strong> (${order.order_type === 1 ? '仓储物流' : '同城跑腿'})<br>
+                            <strong>订单 #${order.id}</strong> (${orderType === 1 ? '仓储物流' : '同城跑腿'})<br>
                             当前状态: <span style="color: #007bff; font-weight: bold;">${order.status || '待接单'}</span><br>
-                            路线: ${order.sender_address} ➔ ${order.receiver_address}<br>
-                            <small>创建时间: ${order.created_time || '刚刚'}</small>
+                            路线: ${sender} ➔ ${receiver}<br>
+                            <small>创建时间: ${createdTime}</small>
                         </div>
                     `;
                 });
             } catch (error) {
-                // 演示兜底数据
                 container.innerHTML = `
                     <div class="order-card" style="border-left-color: #ffc107;">
                         <strong>订单 #1001</strong> (仓储物流)<br>
                         当前状态: <strong style="color: #e67e22;">配送中 (Transporting)</strong><br>
                         路线: A 仓储中心 ➔ B 中转站<br>
-                        <small>提示：后端联调后将实时同步数据库真实状态。</small>
+                        <small>提示：启动 Spring Boot 后端（8080端口）后将实时同步数据库状态。</small>
                     </div>
                     <div class="order-card" style="border-left-color: #28a745;">
                         <strong>订单 #1002</strong> (同城跑腿 - 帮买)<br>
@@ -70,7 +84,6 @@
             }
         }
 
-        // 页面加载完成后自动获取一次数据
         window.onload = loadMyOrders;
     </script>
 </body>

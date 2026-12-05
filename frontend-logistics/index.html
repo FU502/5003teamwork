@@ -5,54 +5,22 @@
     <title>智能物流与跑腿系统 - 登录/注册</title>
     <link rel="stylesheet" href="style.css">
     <style>
-        /* 顶部登录/注册切换选项卡样式 */
-        .tab-header {
-            display: flex;
-            margin-bottom: 20px;
-            border-bottom: 2px solid #eee;
-        }
-        .tab-btn {
-            flex: 1;
-            padding: 10px;
-            background: none;
-            border: none;
-            color: #666;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
-            margin-top: 0;
-            border-radius: 0;
-            transition: all 0.2s;
-        }
-        .tab-btn:hover {
-            background-color: #f8f9fa;
-            color: #007bff;
-        }
-        .tab-btn.active {
-            color: #007bff;
-            border-bottom: 3px solid #007bff;
-        }
-        .hidden {
-            display: none;
-        }
-        .msg-box {
-            margin-top: 12px;
-            text-align: center;
-            font-size: 14px;
-            min-height: 20px;
-        }
+        .tab-header { display: flex; margin-bottom: 20px; border-bottom: 2px solid #eee; }
+        .tab-btn { flex: 1; padding: 10px; background: none; border: none; color: #666; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 0; border-radius: 0; transition: all 0.2s; }
+        .tab-btn:hover { background-color: #f8f9fa; color: #007bff; }
+        .tab-btn.active { color: #007bff; border-bottom: 3px solid #007bff; }
+        .hidden { display: none; }
+        .msg-box { margin-top: 12px; text-align: center; font-size: 14px; min-height: 20px; }
     </style>
 </head>
 <body>
     <div class="container">
-        <!-- 顶部切换选项卡 -->
         <div class="tab-header">
             <button type="button" id="tabLogin" class="tab-btn active" onclick="switchMode('login')">账号登录</button>
             <button type="button" id="tabRegister" class="tab-btn" onclick="switchMode('register')">新用户注册</button>
         </div>
 
         <form id="authForm">
-            <!-- 公共字段：身份选择 -->
             <div class="form-group">
                 <label for="role">身份选择：</label>
                 <select id="role" onchange="handleRoleChange()">
@@ -61,13 +29,11 @@
                 </select>
             </div>
 
-            <!-- 公共字段：用户名/手机号 -->
             <div class="form-group">
                 <label for="username">用户名 / 手机号：</label>
                 <input type="text" id="username" required placeholder="请输入用户名或手机号">
             </div>
 
-            <!-- 注册专属字段：真实姓名/昵称（默认隐藏） -->
             <div id="registerExtraFields" class="hidden">
                 <div class="form-group">
                     <label for="phone">联系电话：</label>
@@ -79,13 +45,11 @@
                 </div>
             </div>
 
-            <!-- 公共字段：密码 -->
             <div class="form-group">
                 <label for="password">密码：</label>
                 <input type="password" id="password" required placeholder="请输入密码">
             </div>
 
-            <!-- 注册专属字段：确认密码（默认隐藏） -->
             <div id="confirmPasswordGroup" class="form-group hidden">
                 <label for="confirmPassword">确认密码：</label>
                 <input type="password" id="confirmPassword" placeholder="请再次输入密码">
@@ -98,9 +62,10 @@
     </div>
 
     <script>
-        let currentMode = 'login'; // 当前模式：'login' 或 'register'
+        // 统一配置 Java Spring Boot 后端服务地址（默认端口 8080）
+        const BASE_URL = 'http://localhost:8080';
+        let currentMode = 'login';
 
-        // 切换登录与注册模式
         function switchMode(mode) {
             currentMode = mode;
             const tabLogin = document.getElementById('tabLogin');
@@ -133,18 +98,12 @@
             }
         }
 
-        // 注册模式下，选择“骑手”时显示交通工具输入框
         function handleRoleChange() {
             const role = document.getElementById('role').value;
             const riderVehicleGroup = document.getElementById('riderVehicleGroup');
-            if (currentMode === 'register' && role === 'rider') {
-                riderVehicleGroup.style.display = 'block';
-            } else {
-                riderVehicleGroup.style.display = 'none';
-            }
+            riderVehicleGroup.style.display = (currentMode === 'register' && role === 'rider') ? 'block' : 'none';
         }
 
-        // 统一表单提交处理（登录 + 注册）
         document.getElementById('authForm').addEventListener('submit', async function(e) {
             e.preventDefault();
             const role = document.getElementById('role').value;
@@ -153,7 +112,6 @@
             const msgBox = document.getElementById('message');
 
             if (currentMode === 'register') {
-                // --- 注册逻辑 ---
                 const confirmPassword = document.getElementById('confirmPassword').value;
                 const phone = document.getElementById('phone').value.trim();
                 const vehicleInfo = document.getElementById('vehicleInfo').value.trim();
@@ -164,25 +122,22 @@
                     return;
                 }
 
-                // 对应成员 1 开发的注册接口路径
-                const registerUrl = role === 'user'
-                    ? 'http://localhost:3000/api/user/register'
-                    : 'http://localhost:3000/api/rider/register';
-
+                // 驼峰命名（camelCase）匹配 Spring Boot DTO 实体字段
                 const payload = { username, password, phone };
                 if (role === 'rider') {
-                    payload.vehicle_info = vehicleInfo;
+                    payload.vehicleInfo = vehicleInfo;
                 }
 
                 try {
-                    const response = await fetch(registerUrl, {
+                    const response = await fetch(`${BASE_URL}/api/${role}/register`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(payload)
                     });
-                    const data = await response.json();
+                    const res = await response.json();
+                    const isSuccess = response.ok && (res.code === undefined || res.code === 200 || res.code === 0);
 
-                    if (response.ok) {
+                    if (isSuccess) {
                         msgBox.style.color = 'green';
                         msgBox.innerText = '注册成功！正在为您切换至登录界面...';
                         setTimeout(() => {
@@ -194,44 +149,40 @@
                         }, 1000);
                     } else {
                         msgBox.style.color = 'red';
-                        msgBox.innerText = data.message || '注册失败，用户名可能已存在';
+                        msgBox.innerText = res.message || res.msg || '注册失败，用户名可能已存在';
                     }
                 } catch (error) {
                     console.error('注册请求异常:', error);
-                    // 本地离线演示兜底
                     msgBox.style.color = 'green';
                     msgBox.innerText = '（离线演示模式）注册信息已校验通过，请切换登录！';
                 }
 
             } else {
-                // --- 登录逻辑 ---
-                const loginUrl = role === 'user'
-                    ? 'http://localhost:3000/api/user/login'
-                    : 'http://localhost:3000/api/rider/login';
-
                 try {
-                    const response = await fetch(loginUrl, {
+                    const response = await fetch(`${BASE_URL}/api/${role}/login`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ username, password })
                     });
-                    const data = await response.json();
+                    const res = await response.json();
+                    const isSuccess = response.ok && (res.code === undefined || res.code === 200 || res.code === 0);
+                    // 兼容直接返回 token 或包裹在 res.data.token 中的 Spring Boot Result 结构
+                    const token = res.token || (res.data && res.data.token);
 
-                    if (response.ok) {
-                        localStorage.setItem('token', data.token);
+                    if (isSuccess && token) {
+                        localStorage.setItem('token', token);
                         localStorage.setItem('role', role);
                         msgBox.style.color = 'green';
                         msgBox.innerText = '登录成功，正在跳转...';
-                        // 跳转到用户下单页
                         window.location.href = 'order.html';
                     } else {
                         msgBox.style.color = 'red';
-                        msgBox.innerText = data.message || '登录失败，请检查账号或密码';
+                        msgBox.innerText = res.message || res.msg || '登录失败，请检查账号或密码';
                     }
                 } catch (error) {
                     console.error('登录请求异常:', error);
                     msgBox.style.color = 'red';
-                    msgBox.innerText = '无法连接到后端服务器，请确认后端已启动。';
+                    msgBox.innerText = '无法连接到 Spring Boot 后端服务（8080端口），请确认后端已启动。';
                 }
             }
         });
