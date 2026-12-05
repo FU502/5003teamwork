@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { auth, clearAuth } from '@/stores/auth'
 
 const router = useRouter()
 
+const roleLabel = computed(() => (auth.role === 'rider' ? '跑腿骑手' : '末端跑腿员'))
+
 async function onLogout() {
   try {
-    await ElMessageBox.confirm('确认退出当前骑手账号？', '退出登录', {
+    await ElMessageBox.confirm('确认退出当前账号？', '退出登录', {
       confirmButtonText: '退出',
       cancelButtonText: '取消',
       type: 'warning',
@@ -25,13 +28,13 @@ async function onLogout() {
     <header class="app-header">
       <div class="app-header__top">
         <div>
-          <p class="app-header__eyebrow">同城接力 · 末端配送</p>
-          <h1 class="app-header__title">骑手工作台</h1>
+          <p class="app-header__eyebrow">同城接力 · 跑腿与末端配送</p>
+          <h1 class="app-header__title">{{ roleLabel }}工作台</h1>
         </div>
         <el-button text @click="onLogout">退出</el-button>
       </div>
       <div class="app-header__meta">
-        <span>骑手 {{ auth.phone }}</span>
+        <span>{{ auth.phone }}</span>
         <span>工号 #{{ auth.accountId }}</span>
       </div>
     </header>
@@ -41,14 +44,26 @@ async function onLogout() {
     </main>
 
     <nav class="tabbar">
-      <router-link to="/hall" class="tabbar__item">
-        <el-icon><Van /></el-icon>
-        接单大厅
-      </router-link>
-      <router-link to="/tasks" class="tabbar__item">
-        <el-icon><List /></el-icon>
-        我的任务
-      </router-link>
+      <template v-if="auth.role === 'rider'">
+        <router-link to="/errands" class="tabbar__item">
+          <el-icon><Van /></el-icon>
+          跑腿大厅
+        </router-link>
+        <router-link to="/errands/mine" class="tabbar__item">
+          <el-icon><List /></el-icon>
+          我的跑腿单
+        </router-link>
+      </template>
+      <template v-else>
+        <router-link to="/hall" class="tabbar__item">
+          <el-icon><Van /></el-icon>
+          接单大厅
+        </router-link>
+        <router-link to="/tasks" class="tabbar__item">
+          <el-icon><List /></el-icon>
+          我的任务
+        </router-link>
+      </template>
     </nav>
   </div>
 </template>

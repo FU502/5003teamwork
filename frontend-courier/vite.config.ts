@@ -15,7 +15,15 @@ export default defineConfig({
     watch: {
       // Playwright writes temporary transform files inside e2e/; watching them
       // makes the dev server crash with EBUSY on Windows.
-      ignored: ['**/e2e/**', '**/test-results/**', '**/playwright-report/**', '**/.localtmp/**'],
+      ignored: [
+        '**/e2e/**',
+        '**/test-results/**',
+        '**/playwright-report/**',
+        '**/.localtmp/**',
+        // Playwright's TS loader drops temp dirs next to source files on Windows
+        '**/*.tmpdir/**',
+        '**/*.tmp',
+      ],
     },
   },
 })

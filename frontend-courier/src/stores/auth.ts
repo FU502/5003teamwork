@@ -52,6 +52,15 @@ export function isLoggedIn(): boolean {
   return Boolean(auth.token)
 }
 
+/** A session is usable when we know the account id and the role. */
+export function hasSession(): boolean {
+  return Boolean(auth.token) && auth.accountId !== null && auth.role !== ''
+}
+
 export function hasCourierSession(): boolean {
   return auth.role === 'courier' && auth.accountId !== null
+}
+
+export function hasRiderSession(): boolean {
+  return auth.role === 'rider' && auth.accountId !== null
 }

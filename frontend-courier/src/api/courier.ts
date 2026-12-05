@@ -2,8 +2,13 @@ import { http } from './http'
 import type { CourierTask, DeliveryOrder, LoginResponse, Warehouse } from '@/types'
 
 // ---- auth ---------------------------------------------------------------
-export function courierLogin(phone: string, password: string) {
-  return http.post('/api/login/CourierLogin', { phone, password }) as unknown as Promise<LoginResponse>
+/**
+ * Both rider and courier accounts return the same {UserID, token} shape.
+ * The endpoint decides which role ends up inside the JWT.
+ */
+export function courierLogin(phone: string, password: string, mode: 'rider' | 'courier' = 'courier') {
+  const path = mode === 'rider' ? '/api/login/RiderLogin' : '/api/login/CourierLogin'
+  return http.post(path, { phone, password }) as unknown as Promise<LoginResponse>
 }
 
 // ---- reference data -----------------------------------------------------

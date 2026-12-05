@@ -1,131 +1,119 @@
-# 后端问题清单（联调时发现）
+# 后端问题复核（针对 `main @ 7f74006`，成员2 合并 order-workflow 之后）
 
-对 `main @ 28c9aee` 逐行核对后整理。按严重程度排序，附证据与建议改法。
+上一轮我在 `28c9aee` 上提了 7 条问题，成员2 的更新修掉了其中 3 条，另新增 2 条与环境相关的注意事项。
+下面是逐条复核结果。
 
----
+## 一、状态总览
 
-## P0-1 数据库无法从零创建
+| # | 问题 | 状态 |
+|---|---|---|
+| 1 | 没有基础建表 SQL，`ddl-auto=none` 无法启动 | **仍存在**（main 只有迁移脚本，没有 base schema） |
+| 2 | JWT 名存实亡（`permitAll("/api/**")`） | ✅ 已修复：按角色鉴权，`/api/courier/**` 限 `COURIER` |
+| 3 | `nextPosition` 赋值错误导致多送一趟 | ✅ 已修复：`3-1-4` 现在两跳可达终端 |
+| 4 | 「我的任务」没有历史 | **仍存在**：只查 `DISPATCHED` |
+| 5 | `takeDelivery` 起点地址判断写反 | **仍存在**：`CourierService.java:160` |
+| 6 | 双业务线在代码里没区别 | ✅ 已修复：跑腿单独立状态机 + 独立接口 |
+| 7 | 有核销码表没有核销码代码 | ✅ 已修复：`verify_code` + 常量时间校验 + `@JsonIgnore` |
+| 8 | 公开仓库明文数据库密码 | **仍存在**：`application.properties` 里 `root/123456` |
+| 9 | **新增**：Hibernate 生成 `FOR UPDATE OF`，MariaDB 不支持 | 见下文 |
+| 10 | **新增**：`/api/Manager/AddWareHouse` 仍然公开可写 | 见下文 |
 
-`application.properties` 是 `spring.jpa.hibernate.ddl-auto=none`，但 main 分支没有任何 `.sql`。
-新成员拉下代码启动即报 `Table 'test.courier' doesn't exist`。
+## 二、仍需要处理的问题
 
-**现状**：已由 `db/schema.sql` + `db/seed.sql` 补上（见 `db/README.md`）。
-**待办**：合并进 main，并把账号/站点初始化写进 README。
+### 1) 基础建表 SQL 仍然缺失（P0）
 
----
+main 里新增的 `sql/order-workflow.sql` 是一个**迁移脚本**，开头就写着
+"Apply once, after the team's base schema"。也就是说它假设你已经有一个建好的库，
+但仓库里没有任何地方定义那个 base schema。
 
-## P0-2 JWT 鉴权实际已失效
+我在 `db/schema.sql` 里补了一份合并版（含 `courier`、`courier_task`、跑腿字段和两个触发器），
+可以直接：
 
-`configure/SecurityConfig.java`：
+```bash
+mysql -u root test < db/schema.sql
+mysql -u root test < db/seed.sql
+```
+
+合并进 main 后，新成员拉代码就能跑起来。
+
+### 2) 「我的任务」没有历史（P1）
 
 ```java
-.requestMatchers("/api/**", "/api/login/**", "/api/register/**", "/api/courier/**", "/error").permitAll()
-```
-
-`/api/**` 一行把全部接口放开了，带不带 token 都能访问。报告里写「JWT 鉴权」、答辩现场一测就穿。
-
-**建议**：
-
-```java
-.requestMatchers("/api/login/**", "/api/register/**", "/error").permitAll()
-// 调试期可临时放行 /api/courier/**
-.anyRequest().authenticated()
-```
-
-同时 `JwtAuthenticationFilter` 只把手机号放进 principal，**没有角色**，
-建议在 token 里加 `role` claim，避免「用户 token 能调骑手接口」。
-
----
-
-## P1-1 干线 `nextPosition` 赋值错误，导致多送一趟
-
-`service/OrderService.java` `deliverBatch()`：
-
-```java
-StringBuilder newNfRoute = new StringBuilder();
-for (int i = 1; i < routeNodes.length; i++) { ... }
-order.setNfRoute(newNfRoute.toString());
-order.setCurrentPosition(order.getNextPosition());
-order.setNextPosition(Long.parseLong(newNfRoute.toString().split("-")[0])); // ← 这里
-```
-
-`newNfRoute` 的第一段就是**新的当前位置**，所以 `nextPosition` 被赋成了和 `currentPosition` 相同的值。
-后果：一段 `3-1-4` 的路线需要骑手送 **3 次**（3→1、1→1、1→4），观察到的数据：
-
-```
-送完第一段: current=1, next=1, nf_route="1-4"   ← next 应该是 4
-送完第二段: current=1, next=4, nf_route="4"     ← current 应该是 4
-送完第三段: WAITING_DELIVERY_COURIER
-```
-
-**建议改法**（替换 `else` 分支里的两行）：
-
-```java
-String[] remaining = newNfRoute.toString().split("-");
-order.setCurrentPosition(order.getNextPosition());
-if (remaining.length > 1) {
-    order.setNextPosition(Long.parseLong(remaining[1]));
-    order.setStatus("PENDING");
-    order.setRiderId(-1L);
-} else {
-    order.setNextPosition(null);
-    order.setStatus("WAITING_DELIVERY_COURIER");
-    order.setCurrentPosition(order.getDeliveryWarehouseId());
+public List<CourierTask> getMyTasks(Long courierId) {
+    return courierTaskRepo.findByCourierIdAndStatus(courierId, "DISPATCHED");
 }
 ```
 
----
+任务一完成就从列表消失，视频里无法展示「已完成记录」。
+建议加 `status=all` 参数或新接口，按 `created_at` 倒序返回。
 
-## P1-2 「我的任务」没有历史
+### 3) `takeDelivery` 起点地址判断写反（P2）
 
-`CourierService.getMyTasks()` 固定查 `status = DISPATCHED`，任务一完成就从列表消失，
-演示视频里想看「已完成记录」没有数据。
-
-**建议**：加一个可选参数或新接口 `GET /api/courier/{id}/tasks?status=all`，按 `created_at` 倒序返回。
-
----
-
-## P2-1 `takeDelivery` 的起点地址判断写反了
+`CourierService.java:160`：
 
 ```java
 task.setFromAddress(order.getDeliveryRealAddress() != null
         ? findWarehouseName(order.getDeliveryWarehouseId()) : "");
 ```
 
-条件判断的是「真实地址是否为空」，取值却是「仓库名」。真实地址为空时起点会变成空字符串。
+条件判断「真实地址是否为空」，取值却是「仓库名」。真实地址为空时起点变成空字符串。
+建议改成判断 `order.getDeliveryWarehouseId() != null`。
 
-**建议**：
+### 4) 明文数据库密码（P3）
+
+公开仓库里 `root/123456`。建议 `${DB_PASSWORD:}` 或 `application-local.properties`（已在 `.gitignore`）。
+
+### 5) `/api/Manager/AddWareHouse` 公开可写（P2，新增）
+
+`SecurityConfig` 仍然 `permitAll` 了 `/api/**`，只有 `courier` 和 `orders` 单独收紧。
+结果是任何人都能匿名新增站点，而站点拓扑直接决定路线与费用。
+建议把 `/api/Manager/**` 收到管理员角色下（当前没有管理员角色，可先要求登录）。
+
+## 三、新增的环境兼容性问题（P1）
+
+### MariaDB 不支持 `FOR UPDATE OF`
+
+成员2 的新代码用 `@Lock(PESSIMISTIC_WRITE)` + JPQL 实现行锁：
 
 ```java
-task.setFromAddress(order.getDeliveryWarehouseId() != null
-        ? findWarehouseName(order.getDeliveryWarehouseId()) : "");
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select e from Rider e where e.id = :id")
+Optional<Rider> findByIdForUpdate(@Param("id") Long id);
 ```
 
----
+连接串是 `jdbc:mysql://`，Hibernate 因此选择 MySQL 方言，生成：
 
-## P2-2 两条业务线在代码里没有区别
+```sql
+select ... from rider r1_0 where r1_0.id=? for update of r1_0
+```
 
-`businessType` 只是存了 `"0"/"1"`，Courier / Rider 的全部逻辑对所有订单一视同仁，
-「物流」和「跑腿」跑的是同一条流程，只在数据库里留了个标记。
-另外项目计划里「跑腿费按距离阶梯计费」「平衡接单率与收益」都没有实现。
+`FOR UPDATE OF` 是 MySQL 8 语法，**MariaDB 10.x 不支持**，会直接报语法错误：
 
-**建议**：至少在费用与 SLA 上区分（跑腿按距离/时段计价，物流按重量+站段），
-否则答辩被问「双业务线差在哪」很难答。
+```
+JDBC exception executing SQL [... for update of r1_0]
+```
 
----
+成员2 是在 MySQL 8.4 上验证的，所以没暴露。团队若统一用 MySQL 8.4 没问题；
+若本地用 XAMPP 的 MariaDB，启动时加一个方言覆盖即可：
 
-## P2-3 有核销码的表，没有核销码的代码
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments="--spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MariaDBDialect"
+```
 
-`member1/database-auth` 的 `errand_order_detail.verification_code_hash` 已经设计好了，
-但 main 上没有任何 Java 代码读写它，`complete-delivery` 直接改状态就结束。
+加了之后 `select ... for update`（无 `of`）在 MariaDB 上正常工作，我在本机跑通了完整的
+物流链路与跑腿核销链路。
 
-**建议**：若保留核销码功能，加 `POST /api/courier/task/{id}/verify`，校验 4 位码后再置 `DELIVERED`；
-若不做，就在报告里明确说明这是设计但未实现的扩展点，避免「说做了却没有」。
+**建议**：把这一点写进 README 的「本地环境」小节，避免下一个人踩。
 
----
+## 四、已经修好的部分（可写进报告）
 
-## P3 公开仓库里的明文数据库密码
-
-`application.properties` 提交了 `root / 123456`，且仓库是 public。
-
-**建议**：改成 `${DB_PASSWORD:}` 占位并用环境变量注入，或至少换成 `application-local.properties`（已在 `.gitignore`）。
+- **鉴权**：JWT 带 `sub`（账号 id）与 `role`，`OrderActor.require/requireOwner` 做角色与归属校验；
+  跨账号操作返回 403。
+- **并发**：接单走 `SELECT ... FOR UPDATE` 行锁，批量接单按订单 id 排序加锁避免死锁；
+  重复接单/状态冲突返回 409。
+- **状态机**：两个 MySQL 触发器校验初始状态与每一次跳转，并写入 `order_status_log`。
+  实测物流单 9 条日志、跑腿单 4 条日志，链路完整。
+- **路线**：`nextPosition` 修复后 `3-1-4` 两跳到达，末端自动转 `WAITING_DELIVERY_COURIER`。
+- **跑腿**：独立状态机 `ERRAND_PENDING → ERRAND_ACCEPTED → ERRAND_IN_TRANSIT → DELIVERED`，
+  4 位核销码常量时间比较，仅下单用户可读到码。
+- **分页**：用户订单与跑腿单都有 `{items,page,pageSize,hasMore}` 分页。

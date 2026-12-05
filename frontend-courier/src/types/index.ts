@@ -9,6 +9,12 @@ export type OrderStatus =
   | 'DELIVERING'
   | 'DELIVERED'
   | 'CANCELLED'
+  // errand line (member2 order-workflow)
+  | 'ERRAND_PENDING'
+  | 'ERRAND_ACCEPTED'
+  | 'ERRAND_IN_TRANSIT'
+
+export type ErrandType = 'buy' | 'send' | 'collect'
 
 export type TaskType = 'PICKUP_FROM_HOME' | 'DELIVER_TO_HOME'
 export type TaskStatus = 'DISPATCHED' | 'COMPLETED'
@@ -17,6 +23,8 @@ export interface DeliveryOrder {
   id: number
   userId: number
   businessType: string
+  errandType?: ErrandType | null
+  pickupCode?: string | null
   pickupAddress: string
   deliveryAddress: string
   pickupRealAddress?: string | null
@@ -64,6 +72,20 @@ export interface Warehouse {
 export interface LoginResponse {
   UserID: number
   token: string
+}
+
+/** Pagination envelope returned by /api/orders and /api/orders/errands. */
+export interface OrderPage {
+  items: DeliveryOrder[]
+  page: number
+  pageSize: number
+  hasMore: boolean
+}
+
+/** Only the ordering user receives the errand verification code. */
+export interface OrderDetail {
+  order: DeliveryOrder
+  verifyCode: string | null
 }
 
 export interface ApiErrorBody {

@@ -12,6 +12,9 @@
 --      as the "unassigned" sentinel, which would violate an FK.
 --   3. Added courier / courier_task tables required by CourierService.
 --   4. Added the 8 end-delivery columns required by DeliveryOrder.
+--   5. Added errand_type / pickup_code / verify_code (member2 order-workflow)
+--      and the two state-machine triggers, so this file replaces
+--      "base schema + sql/order-workflow.sql" for a fresh database.
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -80,6 +83,10 @@ CREATE TABLE delivery_order (
     id                     BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id                BIGINT       NOT NULL,
     business_type          VARCHAR(20)  NOT NULL COMMENT '0 = logistics, 1 = errand',
+    -- errand-only columns (added by member2 order-workflow)
+    errand_type            VARCHAR(16)  NULL COMMENT 'buy / send / collect',
+    pickup_code            VARCHAR(255) NULL COMMENT '取件备注',
+    verify_code            VARCHAR(4)   NULL COMMENT '四位核销码，仅本单用户可见',
     -- station names resolved from coordinates
     pickup_address         VARCHAR(255) NOT NULL,
     delivery_address       VARCHAR(255) NOT NULL,
@@ -135,16 +142,16 @@ CREATE TABLE dispatch_record (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
--- 6. Status audit trail (designed by member1; not yet wired into Java)
+-- 6. Status audit trail (written by the triggers below)
 -- ---------------------------------------------------------------------
 CREATE TABLE order_status_log (
-    id         BIGINT      NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    order_id   BIGINT      NOT NULL,
-    old_status VARCHAR(32),
-    new_status VARCHAR(32) NOT NULL,
-    changed_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_order_history (order_id, changed_at, id),
-    CONSTRAINT fk_history_order FOREIGN KEY (order_id) REFERENCES delivery_order (id)
+    id          BIGINT      NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    order_id    BIGINT      NOT NULL,
+    from_status VARCHAR(32) NULL,
+    to_status   VARCHAR(32) NOT NULL,
+    changed_at  DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    KEY idx_order_status_log_order_id (order_id, id),
+    CONSTRAINT fk_order_status_log_order FOREIGN KEY (order_id) REFERENCES delivery_order (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
@@ -196,3 +203,65 @@ CREATE TABLE courier_task (
     CONSTRAINT fk_task_order FOREIGN KEY (order_id) REFERENCES delivery_order (id),
     CONSTRAINT ck_task_type CHECK (task_type IN ('PICKUP_FROM_HOME', 'DELIVER_TO_HOME'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------
+-- 9. State-machine triggers
+--    Mirrors sql/order-workflow.sql (member2). Kept here so a fresh database
+--    needs one file instead of "base schema + migration".
+-- ---------------------------------------------------------------------
+DROP TRIGGER IF EXISTS delivery_order_status_after_insert;
+DROP TRIGGER IF EXISTS delivery_order_status_after_update;
+
+DELIMITER $$
+
+CREATE TRIGGER delivery_order_status_after_insert
+AFTER INSERT ON delivery_order
+FOR EACH ROW
+BEGIN
+    IF COALESCE(
+        (NEW.business_type = '0' AND NEW.status = 'WAITING_PICKUP_COURIER')
+        OR (NEW.business_type = '1' AND NEW.status = 'ERRAND_PENDING'), FALSE
+    ) = FALSE THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid initial delivery order status';
+    END IF;
+
+    INSERT INTO order_status_log (order_id, from_status, to_status)
+    VALUES (NEW.id, NULL, NEW.status);
+END$$
+
+CREATE TRIGGER delivery_order_status_after_update
+AFTER UPDATE ON delivery_order
+FOR EACH ROW
+BEGIN
+    IF NOT (OLD.business_type <=> NEW.business_type) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Delivery order business type cannot change';
+    END IF;
+
+    IF NOT (OLD.status <=> NEW.status) THEN
+        IF COALESCE(
+            (NEW.business_type = '0' AND (
+                (OLD.status = 'WAITING_PICKUP_COURIER' AND NEW.status = 'PICKING_UP')
+                OR (OLD.status = 'PICKING_UP' AND NEW.status IN (
+                    'AT_PICKUP_STATION', 'PENDING', 'WAITING_DELIVERY_COURIER'))
+                OR (OLD.status = 'AT_PICKUP_STATION' AND NEW.status IN (
+                    'PENDING', 'WAITING_DELIVERY_COURIER'))
+                OR (OLD.status = 'PENDING' AND NEW.status = 'ACCEPTED')
+                OR (OLD.status = 'ACCEPTED' AND NEW.status IN ('PENDING', 'WAITING_DELIVERY_COURIER'))
+                OR (OLD.status = 'WAITING_DELIVERY_COURIER' AND NEW.status = 'DELIVERING')
+                OR (OLD.status = 'DELIVERING' AND NEW.status = 'DELIVERED')
+            ))
+            OR (NEW.business_type = '1' AND (
+                (OLD.status = 'ERRAND_PENDING' AND NEW.status = 'ERRAND_ACCEPTED')
+                OR (OLD.status = 'ERRAND_ACCEPTED' AND NEW.status = 'ERRAND_IN_TRANSIT')
+                OR (OLD.status = 'ERRAND_IN_TRANSIT' AND NEW.status = 'DELIVERED')
+            )), FALSE
+        ) = FALSE THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid delivery order status transition';
+        END IF;
+
+        INSERT INTO order_status_log (order_id, from_status, to_status)
+        VALUES (NEW.id, OLD.status, NEW.status);
+    END IF;
+END$$
+
+DELIMITER ;

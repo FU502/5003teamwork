@@ -5,17 +5,31 @@ import { ElMessage } from 'element-plus'
 import { courierLogin } from '@/api/courier'
 import { setAuth } from '@/stores/auth'
 
+type Mode = 'rider' | 'courier'
+
 const router = useRouter()
 const route = useRoute()
 
-const form = reactive({ phone: '13900139002', password: '123456' })
+const mode = ref<Mode>('rider')
+const form = reactive({ phone: '13700137000', password: '123456' })
 const loading = ref(false)
 
-const demoAccounts = [
-  { label: '中环站', phone: '13900139002' },
-  { label: '铜锣湾站', phone: '13900139003' },
-  { label: '港岛枢纽', phone: '13900139000' },
-]
+const demoAccounts: Record<Mode, Array<{ label: string; phone: string }>> = {
+  rider: [
+    { label: '港岛枢纽骑手', phone: '13700137000' },
+    { label: '中环站骑手', phone: '13700137002' },
+  ],
+  courier: [
+    { label: '中环站跑腿员', phone: '13900139002' },
+    { label: '铜锣湾站跑腿员', phone: '13900139003' },
+  ],
+}
+
+function switchMode(next: Mode) {
+  mode.value = next
+  form.phone = demoAccounts[next][0].phone
+  form.password = '123456'
+}
 
 function useDemo(phone: string) {
   form.phone = phone
@@ -29,15 +43,18 @@ async function submit() {
   }
   loading.value = true
   try {
-    const res = await courierLogin(form.phone, form.password)
+    // Both accounts share the LoginResponse shape; the endpoint decides the
+    // role inside the JWT (RIDER / COURIER).
+    const res = await courierLogin(form.phone, form.password, mode.value)
     setAuth({
       token: res.token,
-      role: 'courier',
+      role: mode.value,
       accountId: res.UserID,
       phone: form.phone,
     })
     ElMessage.success('登录成功')
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/hall'
+    const fallback = mode.value === 'rider' ? '/errands' : '/hall'
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : fallback
     router.replace(redirect)
   } catch {
     // the HTTP interceptor already surfaced the backend message
@@ -51,12 +68,30 @@ async function submit() {
   <div class="login-page">
     <div class="login-brand">
       <p class="login-brand__eyebrow">SDSC5003 · 同城接力物流调度平台</p>
-      <h1 class="login-brand__title">跑腿骑手端</h1>
-      <p class="login-brand__desc">上门取件 · 站点交接 · 送货到家</p>
+      <h1 class="login-brand__title">骑手端</h1>
+      <p class="login-brand__desc">跑腿接单 · 核销送达 · 末端配送</p>
     </div>
 
     <section class="login-card">
-      <h2>骑手登录</h2>
+      <div class="role-switch">
+        <button
+          class="role-switch__item"
+          :class="{ 'role-switch__item--active': mode === 'rider' }"
+          @click="switchMode('rider')"
+        >
+          跑腿骑手
+          <small>帮买 / 帮送 / 帮取</small>
+        </button>
+        <button
+          class="role-switch__item"
+          :class="{ 'role-switch__item--active': mode === 'courier' }"
+          @click="switchMode('courier')"
+        >
+          末端跑腿员
+          <small>物流最后一段</small>
+        </button>
+      </div>
+
       <el-form label-position="top" @submit.prevent="submit">
         <el-form-item label="手机号">
           <el-input v-model="form.phone" placeholder="请输入注册手机号" clearable size="large" />
@@ -79,22 +114,27 @@ async function submit() {
       <div class="login-demo">
         <p class="login-demo__title">演示账号（密码均为 123456）</p>
         <div class="login-demo__list">
-          <button v-for="item in demoAccounts" :key="item.phone" class="login-demo__chip" @click="useDemo(item.phone)">
+          <button
+            v-for="item in demoAccounts[mode]"
+            :key="item.phone"
+            class="login-demo__chip"
+            @click="useDemo(item.phone)"
+          >
             {{ item.label }} · {{ item.phone }}
           </button>
         </div>
       </div>
     </section>
 
-    <p class="login-foot">账号由管理端通过 /api/register/CourierRegister 创建</p>
+    <p class="login-foot">账号由后台通过 /api/register/RiderRegister 或 /api/register/CourierRegister 创建</p>
   </div>
 </template>
 
 <style scoped>
 .login-page {
   min-height: 100vh;
-  padding: 56px 20px 32px;
-  background: linear-gradient(160deg, #2f6fed 0%, #6d5efc 45%, #f2f5fa 45.1%, #f2f5fa 100%);
+  padding: 48px 20px 32px;
+  background: linear-gradient(160deg, #2f6fed 0%, #6d5efc 42%, #f2f5fa 42.1%, #f2f5fa 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -104,7 +144,7 @@ async function submit() {
   width: 100%;
   max-width: 420px;
   color: #fff;
-  margin-bottom: 26px;
+  margin-bottom: 22px;
 }
 
 .login-brand__eyebrow {
@@ -132,22 +172,55 @@ async function submit() {
   background: #fff;
   border-radius: 20px;
   box-shadow: 0 16px 40px rgba(31, 41, 55, 0.14);
-  padding: 22px 22px 18px;
+  padding: 18px 20px 16px;
 }
 
-.login-card h2 {
-  margin: 0 0 16px;
-  font-size: 18px;
+.role-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.role-switch__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8faff;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.role-switch__item small {
+  font-size: 11px;
+  font-weight: 400;
+  color: #94a3b8;
+}
+
+.role-switch__item--active {
+  border-color: var(--brand);
+  background: rgba(47, 111, 237, 0.08);
+  color: var(--brand);
+}
+
+.role-switch__item--active small {
+  color: var(--brand);
 }
 
 .login-submit {
   width: 100%;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .login-demo {
-  margin-top: 20px;
-  padding-top: 16px;
+  margin-top: 18px;
+  padding-top: 14px;
   border-top: 1px dashed var(--line);
 }
 
@@ -181,7 +254,7 @@ async function submit() {
 }
 
 .login-foot {
-  margin: 22px 0 0;
+  margin: 20px 0 0;
   font-size: 11.5px;
   color: #94a3b8;
   text-align: center;

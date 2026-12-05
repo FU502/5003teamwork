@@ -1,19 +1,22 @@
 /**
  * Offline mock adapter.
  *
- * Purpose: the courier UI can be demonstrated / screenshotted without the
- * Spring Boot backend running. It keeps a tiny in-memory state machine that
- * mirrors the real CourierService rules.
+ * Lets the courier/rider UI be demonstrated without the Spring Boot backend.
+ * It mirrors the two lines that the app talks to:
+ *   - courier line : /api/courier/**  (logistics last mile, businessType "0")
+ *   - errand line  : /api/orders/errands/**  (businessType "1", verify code)
  *
- * Limitation (intentional and documented): the trunk relay is skipped, so a
- * completed pickup immediately reappears in the same courier's
- * "waiting for delivery" list. The real backend hands the order to a rider
- * first.
+ * Limitations (intentional, documented):
+ *   - the trunk relay is skipped: a completed pickup appears directly in the
+ *     delivery list of the same courier;
+ *   - the errand verify code is not checked: any 4 digits are accepted.
  */
 import type { AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { CourierTask, DeliveryOrder, Warehouse } from '@/types'
+import type { CourierTask, DeliveryOrder, OrderPage, Warehouse } from '@/types'
 
 const MOCK_COURIER_ID = 3
+const MOCK_RIDER_ID = 1
+const MOCK_USER_ID = 1
 
 const warehouses: Warehouse[] = [
   { id: 1, name: '港岛枢纽', longitude: 114.158, latitude: 22.281, level: 1, parentId: null },
@@ -24,104 +27,85 @@ const warehouses: Warehouse[] = [
   { id: 6, name: '旺角站', longitude: 114.169, latitude: 22.317, level: 2, parentId: 2 },
 ]
 
-function seedOrders(): DeliveryOrder[] {
-  return [
-    {
-      id: 101,
-      userId: 1,
-      businessType: '1',
-      pickupAddress: '中环站',
-      deliveryAddress: '铜锣湾站',
-      pickupRealAddress: '中环皇后大道中1号',
-      pickupLongitude: 114.1582,
-      pickupLatitude: 22.2819,
-      deliveryRealAddress: '铜锣湾轩尼诗道500号',
-      deliveryLongitude: 114.185,
-      deliveryLatitude: 22.28,
-      pickupWarehouseId: 3,
-      deliveryWarehouseId: 4,
-      itemDesc: '文件一份',
-      weightKg: 5,
-      status: 'WAITING_PICKUP_COURIER',
-      riderId: -1,
-      expectedFee: 30,
-      createdAt: '2026-12-05T16:59:01',
-      route: '3-1-4',
-      nfRoute: '3-1-4',
-      currentPosition: 3,
-      nextPosition: 1,
-    },
-    {
-      id: 102,
-      userId: 1,
-      businessType: '0',
-      pickupAddress: '中环站',
-      deliveryAddress: '尖沙咀站',
-      pickupRealAddress: '中环德辅道中88号',
-      pickupLongitude: 114.1575,
-      pickupLatitude: 22.2825,
-      deliveryRealAddress: '尖沙咀弥敦道100号',
-      deliveryLongitude: 114.1722,
-      deliveryLatitude: 22.2976,
-      pickupWarehouseId: 3,
-      deliveryWarehouseId: 5,
-      itemDesc: '电子配件一箱',
-      weightKg: 12,
-      status: 'WAITING_PICKUP_COURIER',
-      riderId: -1,
-      expectedFee: 40,
-      createdAt: '2026-12-05T17:02:11',
-      route: '3-1-2-5',
-      nfRoute: '3-1-2-5',
-      currentPosition: 3,
-      nextPosition: 1,
-    },
-    {
-      id: 103,
-      userId: 1,
-      businessType: '1',
-      pickupAddress: '旺角站',
-      deliveryAddress: '中环站',
-      pickupRealAddress: '旺角西洋菜南街20号',
-      deliveryRealAddress: '中环士丹利街20号',
-      pickupWarehouseId: 6,
-      deliveryWarehouseId: 3,
-      itemDesc: '药品一袋',
-      weightKg: 2,
-      status: 'WAITING_DELIVERY_COURIER',
-      riderId: 1,
-      expectedFee: 30,
-      createdAt: '2026-12-05T15:40:00',
-      route: '6-2-1-3',
-      nfRoute: '3',
-      currentPosition: 3,
-      nextPosition: null,
-    },
-    {
-      id: 104,
-      userId: 1,
-      businessType: '0',
-      pickupAddress: '铜锣湾站',
-      deliveryAddress: '中环站',
-      pickupRealAddress: '铜锣湾怡和街30号',
-      deliveryRealAddress: '中环干诺道中8号',
-      pickupWarehouseId: 4,
-      deliveryWarehouseId: 3,
-      itemDesc: '衣服两件',
-      weightKg: 3,
-      status: 'WAITING_DELIVERY_COURIER',
-      riderId: 2,
-      expectedFee: 20,
-      createdAt: '2026-12-05T16:10:00',
-      route: '4-1-3',
-      nfRoute: '3',
-      currentPosition: 3,
-      nextPosition: null,
-    },
-  ]
+function baseOrder(patch: Partial<DeliveryOrder>): DeliveryOrder {
+  return {
+    id: 0,
+    userId: MOCK_USER_ID,
+    businessType: '0',
+    pickupAddress: '中环站',
+    deliveryAddress: '铜锣湾站',
+    pickupRealAddress: '中环皇后大道中1号',
+    deliveryRealAddress: '铜锣湾轩尼诗道500号',
+    itemDesc: '文件一份',
+    weightKg: 5,
+    status: 'WAITING_PICKUP_COURIER',
+    riderId: -1,
+    expectedFee: 30,
+    createdAt: '2026-12-05T16:59:01',
+    ...patch,
+  } as DeliveryOrder
 }
 
-let orders = seedOrders()
+let courierOrders: DeliveryOrder[] = [
+  baseOrder({
+    id: 101,
+    businessType: '0',
+    pickupRealAddress: '中环皇后大道中1号',
+    pickupWarehouseId: 3,
+    deliveryAddress: '铜锣湾站',
+    deliveryWarehouseId: 4,
+    status: 'WAITING_PICKUP_COURIER',
+  }),
+  baseOrder({
+    id: 102,
+    businessType: '0',
+    pickupRealAddress: '中环德辅道中88号',
+    pickupWarehouseId: 3,
+    deliveryAddress: '尖沙咀站',
+    deliveryWarehouseId: 5,
+    itemDesc: '电子配件一箱',
+    weightKg: 12,
+    expectedFee: 40,
+  }),
+  baseOrder({
+    id: 103,
+    businessType: '0',
+    pickupAddress: '旺角站',
+    pickupRealAddress: '旺角西洋菜南街20号',
+    deliveryAddress: '中环站',
+    deliveryRealAddress: '中环士丹利街20号',
+    deliveryWarehouseId: 3,
+    status: 'WAITING_DELIVERY_COURIER',
+  }),
+]
+
+let errands: DeliveryOrder[] = [
+  baseOrder({
+    id: 201,
+    businessType: '1',
+    errandType: 'send',
+    pickupCode: '轻拿轻放',
+    itemDesc: '合同文件',
+    status: 'ERRAND_PENDING',
+    pickupAddress: '中环皇后大道中1号',
+    deliveryAddress: '铜锣湾轩尼诗道500号',
+    expectedFee: undefined,
+    weightKg: undefined,
+  }),
+  baseOrder({
+    id: 202,
+    businessType: '1',
+    errandType: 'buy',
+    pickupCode: '便利店买咖啡',
+    itemDesc: '两杯美式',
+    status: 'ERRAND_PENDING',
+    pickupAddress: '中环街市',
+    deliveryAddress: '中环皇后大道中1号',
+    expectedFee: undefined,
+    weightKg: undefined,
+  }),
+]
+
 let tasks: CourierTask[] = []
 let nextTaskId = 1
 
@@ -134,17 +118,9 @@ function respond<T>(config: InternalAxiosRequestConfig, data: T, status = 200): 
 }
 
 function fail(config: InternalAxiosRequestConfig, message: string, status = 400): never {
-  const error = new Error(message) as Error & {
-    isAxiosError: boolean
-    response: unknown
-  }
+  const error = new Error(message) as Error & { isAxiosError: boolean; response: unknown }
   error.isAxiosError = true
-  error.response = {
-    status,
-    data: { code: status, data: null, message },
-    headers: {},
-    config,
-  }
+  error.response = { status, data: { code: status, data: null, message }, headers: {}, config }
   throw error
 }
 
@@ -152,6 +128,10 @@ function nowIso() {
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+function page<T>(items: T[]): OrderPage {
+  return { items: items as unknown as DeliveryOrder[], page: 1, pageSize: 20, hasMore: false }
 }
 
 function makeTask(order: DeliveryOrder, taskType: CourierTask['taskType']): CourierTask {
@@ -177,22 +157,28 @@ export function installMock(instance: AxiosInstance) {
     const payload =
       typeof config.data === 'string' && config.data.length > 0 ? JSON.parse(config.data) : config.data
 
-    await delay(250)
+    await delay(220)
 
-    if (method === 'post' && url === '/api/login/CourierLogin') {
+    // ---- auth --------------------------------------------------------
+    if (method === 'post' && (url === '/api/login/CourierLogin' || url === '/api/login/RiderLogin')) {
       if (!payload?.phone || !payload?.password) return fail(config, '手机号和密码不能为空')
-      return respond(config, { UserID: MOCK_COURIER_ID, token: 'mock-token', phone: payload.phone })
+      const isRider = url.endsWith('RiderLogin')
+      return respond(config, {
+        UserID: isRider ? MOCK_RIDER_ID : MOCK_COURIER_ID,
+        token: isRider ? 'mock-rider-token' : 'mock-courier-token',
+      })
     }
 
     if (method === 'get' && url === '/api/warehouse/getWarehouse') {
       return respond(config, warehouses)
     }
 
+    // ---- courier line ------------------------------------------------
     let match = url.match(/^\/api\/courier\/(\d+)\/pending-pickup$/)
     if (method === 'get' && match) {
       return respond(
         config,
-        orders.filter(
+        courierOrders.filter(
           (o) => o.status === 'WAITING_PICKUP_COURIER' && o.pickupWarehouseId === Number(match![1]),
         ),
       )
@@ -202,7 +188,7 @@ export function installMock(instance: AxiosInstance) {
     if (method === 'get' && match) {
       return respond(
         config,
-        orders.filter(
+        courierOrders.filter(
           (o) => o.status === 'WAITING_DELIVERY_COURIER' && o.deliveryWarehouseId === Number(match![1]),
         ),
       )
@@ -218,7 +204,7 @@ export function installMock(instance: AxiosInstance) {
 
     match = url.match(/^\/api\/courier\/(\d+)\/take-pickup\/(\d+)$/)
     if (method === 'post' && match) {
-      const order = orders.find((o) => o.id === Number(match![2]))
+      const order = courierOrders.find((o) => o.id === Number(match![2]))
       if (!order) return fail(config, '订单不存在')
       if (order.status !== 'WAITING_PICKUP_COURIER') return fail(config, '该订单当前不可取件')
       order.status = 'PICKING_UP'
@@ -227,7 +213,7 @@ export function installMock(instance: AxiosInstance) {
 
     match = url.match(/^\/api\/courier\/(\d+)\/take-delivery\/(\d+)$/)
     if (method === 'post' && match) {
-      const order = orders.find((o) => o.id === Number(match![2]))
+      const order = courierOrders.find((o) => o.id === Number(match![2]))
       if (!order) return fail(config, '订单不存在')
       if (order.status !== 'WAITING_DELIVERY_COURIER') return fail(config, '该订单当前不可配送')
       order.status = 'DELIVERING'
@@ -241,14 +227,10 @@ export function installMock(instance: AxiosInstance) {
       if (task.status === 'COMPLETED') return fail(config, '该任务已完成，请勿重复操作')
       task.status = 'COMPLETED'
       task.finishTime = nowIso()
-      const order = orders.find((o) => o.id === task.orderId)
+      const order = courierOrders.find((o) => o.id === task.orderId)
       if (order) {
-        // mock shortcut: trunk relay skipped, hand over to this station directly
         order.status = 'WAITING_DELIVERY_COURIER'
         order.deliveryWarehouseId = MOCK_COURIER_ID
-        order.currentPosition = MOCK_COURIER_ID
-        order.nextPosition = null
-        order.nfRoute = String(MOCK_COURIER_ID)
       }
       return respond(config, '取件完成')
     }
@@ -260,9 +242,49 @@ export function installMock(instance: AxiosInstance) {
       if (task.status === 'COMPLETED') return fail(config, '该任务已完成，请勿重复操作')
       task.status = 'COMPLETED'
       task.finishTime = nowIso()
-      const order = orders.find((o) => o.id === task.orderId)
+      const order = courierOrders.find((o) => o.id === task.orderId)
       if (order) order.status = 'DELIVERED'
       return respond(config, '订单已送达')
+    }
+
+    // ---- errand line --------------------------------------------------
+    if (method === 'get' && url === '/api/orders/errands') {
+      const scope = (config.params?.scope as string) ?? 'available'
+      const items =
+        scope === 'mine'
+          ? errands.filter((o) => o.riderId === MOCK_RIDER_ID && o.status !== 'ERRAND_PENDING')
+          : errands.filter((o) => o.status === 'ERRAND_PENDING')
+      return respond(config, page(items))
+    }
+
+    match = url.match(/^\/api\/orders\/errands\/(\d+)\/claim$/)
+    if (method === 'post' && match) {
+      const order = errands.find((o) => o.id === Number(match![1]))
+      if (!order) return fail(config, '订单不存在')
+      if (order.status !== 'ERRAND_PENDING') return fail(config, '订单当前状态不允许该操作', 409)
+      order.status = 'ERRAND_ACCEPTED'
+      order.riderId = MOCK_RIDER_ID
+      return respond(config, order)
+    }
+
+    match = url.match(/^\/api\/orders\/errands\/(\d+)\/pickup$/)
+    if (method === 'put' && match) {
+      const order = errands.find((o) => o.id === Number(match![1]))
+      if (!order) return fail(config, '订单不存在')
+      if (order.status !== 'ERRAND_ACCEPTED') return fail(config, '订单当前状态不允许该操作', 409)
+      order.status = 'ERRAND_IN_TRANSIT'
+      return respond(config, order)
+    }
+
+    match = url.match(/^\/api\/orders\/errands\/(\d+)\/deliver$/)
+    if (method === 'put' && match) {
+      const order = errands.find((o) => o.id === Number(match![1]))
+      if (!order) return fail(config, '订单不存在')
+      if (order.status !== 'ERRAND_IN_TRANSIT') return fail(config, '订单当前状态不允许该操作', 409)
+      const code = payload?.verifyCode
+      if (!code || !/^\d{4}$/.test(code)) return fail(config, '核销码错误')
+      order.status = 'DELIVERED'
+      return respond(config, order)
     }
 
     return fail(config, `mock 未实现该接口: ${method.toUpperCase()} ${url}`, 404)

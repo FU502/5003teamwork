@@ -18,6 +18,9 @@ const ORDER_STATUS: Record<OrderStatus, StatusMeta> = {
   DELIVERING: { label: '送货中', type: 'primary' },
   DELIVERED: { label: '已送达', type: 'success' },
   CANCELLED: { label: '已取消', type: 'danger' },
+  ERRAND_PENDING: { label: '待接单', type: 'warning' },
+  ERRAND_ACCEPTED: { label: '已接单', type: 'primary' },
+  ERRAND_IN_TRANSIT: { label: '配送中', type: 'primary' },
 }
 
 export function orderStatusMeta(status: string): StatusMeta {
@@ -40,6 +43,20 @@ export function taskTypeLabel(type: TaskType | string): string {
 
 export function taskActionLabel(type: TaskType | string): string {
   return type === 'PICKUP_FROM_HOME' ? '完成取件' : '确认送达'
+}
+
+/** buy = 帮买, send = 帮送, collect = 帮取 */
+export function errandTypeLabel(type?: string | null): string {
+  switch (type) {
+    case 'buy':
+      return '帮买'
+    case 'send':
+      return '帮送'
+    case 'collect':
+      return '帮取'
+    default:
+      return '跑腿'
+  }
 }
 
 export function formatMoney(value?: number | null): string {
