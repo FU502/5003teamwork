@@ -6,15 +6,22 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.dao.PessimisticLockingFailureException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Result<Void>> handleStatusException(ResponseStatusException exception) {
-        return ResponseEntity.status(exception.getStatusCode())
-                .body(Result.error(exception.getStatusCode().value(), exception.getReason()));
+    public ResponseEntity<Result<Void>> handleRequestStatus(ResponseStatusException e) {
+        return ResponseEntity.status(e.getStatusCode())
+                .body(Result.error(e.getStatusCode().value(), e.getReason()));
     }
 
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<Result<Void>> handleConcurrentUpdate() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Result.error(409, "订单正在更新，请刷新后重试"));
+    }
 
     // 1. 捕获所有 RuntimeException（业务异常，比如“密码错误”）
     @ExceptionHandler(RuntimeException.class)

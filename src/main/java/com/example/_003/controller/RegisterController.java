@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/register")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "*")
 public class RegisterController {
 
     private final RegisterService registerService;
@@ -29,8 +29,12 @@ public class RegisterController {
         // 直接调用，如果报错，全局异常处理器会自动捕获并返回统一格式
         Rider rider = registerService.registerRider(req);
 
-        // 为了安全，不要把密码密文传给前端
-
         return Result.success(rider);
+    }
+
+    @PostMapping("/CourierRegister")
+    public Result<com.example._003.entity.Courier> registerCourier(@RequestBody RegisterRequest req) {
+        com.example._003.entity.Courier courier = registerService.registerCourier(req);
+        return Result.success(courier);
     }
 }

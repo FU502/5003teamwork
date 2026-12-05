@@ -1,6 +1,6 @@
 # 第 5 节 数据库设计与范式分析
 
-系统使用 MySQL InnoDB，物流订单与跑腿订单共享 `delivery_order`。这一设计让两类业务共用下单人、取送地址、费用、骑手和状态信息。仓库以自引用关系表示多级拓扑，物流订单通过当前位置和下一站字段关联仓库。每笔跑腿订单可关联一行专属明细，记录跑腿类别、取件备注和核销信息。
+系统使用 MySQL InnoDB。物流与跑腿共用 `delivery_order`，用 `business_type` 的 `0` 和 `1` 区分业务。物流订单关联起终仓，末端快递任务和干线派送记录分别反映两种运力。跑腿订单直接保存取送地址，使用订单中的跑腿类型、取件备注与核销码字段。状态触发器和业务更新在同一事务中写入 `order_status_log`。
 
 ## E-R 图
 
@@ -10,13 +10,17 @@ erDiagram
     RIDER o|--o{ DELIVERY_ORDER : assigned_to
     WAREHOUSE o|--o{ WAREHOUSE : parent_of
     WAREHOUSE ||--o{ RIDER : stations
-    WAREHOUSE o|--o{ DELIVERY_ORDER : current_position
-    WAREHOUSE o|--o{ DELIVERY_ORDER : next_position
-    RIDER ||--o{ DISPATCH_RECORD : handles
+    WAREHOUSE ||--o{ COURIER : serves_from
+    WAREHOUSE o|--o{ DELIVERY_ORDER : pickup_station
+    WAREHOUSE o|--o{ DELIVERY_ORDER : delivery_station
+    WAREHOUSE o|--o{ DELIVERY_ORDER : current_station
+    WAREHOUSE o|--o{ DELIVERY_ORDER : next_station
+    RIDER ||--o{ DISPATCH_RECORD : transports
     WAREHOUSE ||--o{ DISPATCH_RECORD : starts_at
     WAREHOUSE ||--o{ DISPATCH_RECORD : ends_at
+    COURIER ||--o{ COURIER_TASK : handles
+    DELIVERY_ORDER ||--o{ COURIER_TASK : requires
     DELIVERY_ORDER ||--o{ ORDER_STATUS_LOG : records
-    DELIVERY_ORDER ||--o| ERRAND_ORDER_DETAIL : extends
 ```
 
 ## 关系模式
@@ -24,17 +28,18 @@ erDiagram
 | 表 | 候选键 | 外键与主要数据 |
 | --- | --- | --- |
 | `app_user` | `id`、`phone` | 昵称、BCrypt 密码哈希、注册时间 |
-| `rider` | `id`、`phone` | `position_id → warehouse.id`，姓名、状态、评分、密码哈希、注册时间 |
+| `rider` | `id`、`phone` | `position_id → warehouse.id`，状态、评分和认证信息 |
+| `courier` | `id`、`phone` | `station_id → warehouse.id`，当前位置、状态、评分和认证信息 |
 | `warehouse` | `id`、`name` | `parent_id → warehouse.id`，级别、经纬度 |
-| `delivery_order` | `id` | `user_id → app_user.id`、`rider_id → rider.id`、`current_position` 和 `next_position → warehouse.id`，订单类型、地址、物品、费用、状态、时间与路线快照 |
-| `dispatch_record` | `id` | `rider_id → rider.id`、`start_position` 和 `end_position → warehouse.id`，批次订单清单、处理状态及开始和结束时间 |
-| `order_status_log` | `id` | `order_id → delivery_order.id`，前后状态与变更时间 |
-| `errand_order_detail` | `order_id` | `order_id → delivery_order.id`，跑腿类型、取件备注、核销码哈希及核销时间 |
+| `delivery_order` | `id` | 下单用户、可空骑手和四个可空站点外键，另有业务类型、地址坐标、物品、费用、状态、时间、路线快照和跑腿字段 |
+| `dispatch_record` | `id` | 骑手、起终站点外键，另有批次订单清单、状态和时间 |
+| `courier_task` | `id` | `order_id → delivery_order.id`、`courier_id → courier.id`，任务类型、起终地址快照、状态和时间 |
+| `order_status_log` | `id` | `order_id → delivery_order.id`，`from_status`、`to_status`、变更时间 |
 
-订单未分配骑手时，`rider_id` 为 `NULL`。数据库用外键保障关联对象存在。跑腿明细的主键同时是订单外键，每笔订单至多有一行明细。只有跑腿单可写入明细的规则由业务写入层负责。
+未赋予干线或跑腿骑手的订单以 `NULL` 表示。订单、站点、配送账号与任务之间使用外键约束。触发器在非法初始状态或非法状态转换时回滚该语句，按日志 ID 可重现单笔订单的状态序列。
 
 ## 范式分析
 
-`app_user` 和 `rider` 中，ID 和手机号分别构成候选键，其他属性依赖账号本身。骑手表仅保存仓库外键，仓库名称和地址坐标独立存放在 `warehouse`。同样，状态日志只记录订单外键以及该次变更的信息，跑腿明细由 `order_id` 决定。这些关系在当前业务依赖下达到 3NF，避免了经由外键重复存储被引用实体的非键属性。
+用户、骑手和快递员的 ID 及手机号分别构成各自表的候选键，姓名、认证信息和状态等属性依赖账号。仓库级别与经纬度由仓库实体保存。状态日志记录单次事件，任务表记录单次上门服务，相关属性依赖各自的主键。这些关系在所列业务依赖下符合 3NF。
 
-订单中的 `route` 和 `nf_route` 是以字符串保存的路线快照。它们与当前位置、下一站存在业务层面的一致性要求，由调度事务维护。`dispatch_record.orders` 用逗号分隔的订单 ID 支持已有批量派送接口，因此订单成员关系缺少逐项外键约束。两处均采用了兼容现有查询和派送逻辑的冗余设计，整库不能宣称严格满足 3NF。后续可将路线步骤拆成以订单 ID 和步序为键的关联表，将派送批次与订单的多对多关系拆成以派送记录 ID 和订单 ID 为键的关系表。
+订单同时保存了物流关联站点和站点名称快照，便于历史显示，仓库改名后仍能看到下单时的名称。路线与剩余路线采用字符串保存，和当前及下一站之间由业务事务维护一致。干线批次的 `orders` 含逗号分隔的订单 ID 清单，无法逐项设置外键。因此整个实现没有完全规范化。若进一步拆分，可用带步序的订单路线表和派送批次与订单关联表替换字符串清单。

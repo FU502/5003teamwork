@@ -1,15 +1,25 @@
-"""Generate transactional MySQL inserts for a fresh development or benchmark DB."""
+"""Generate deterministic fixtures for an empty database with the workflow triggers installed."""
 
 import argparse
 import random
-from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
 
-# Public fixture for the demo password Demo5003!; never load into a live database.
 DEMO_PASSWORD_HASH = "$2b$12$vNc4jJ0Rg.s27r7xv/UCOe7V2ArWfCnTR7uflImJLg4FUHW3peFoS"
 BATCH_SIZE = 500
+STATIONS = {
+    1: ("Demo Hub", "114.11", "22.31"),
+    2: ("Demo North", "114.12", "22.32"),
+    3: ("Demo South", "114.13", "22.33"),
+}
+ORDER_COLUMNS = (
+    "id, user_id, business_type, pickup_address, delivery_address, "
+    "pickup_real_address, delivery_real_address, pickup_longitude, pickup_latitude, "
+    "delivery_longitude, delivery_latitude, pickup_warehouse_id, delivery_warehouse_id, "
+    "weight_kg, status, expected_fee, created_at, updated_at, route, nf_route, "
+    "current_position, next_position, errand_type, verify_code"
+)
 
 
 def sql_value(value):
@@ -30,75 +40,93 @@ def insert(stream, table, columns, rows):
         stream.write(",\n".join(values) + ";\n")
 
 
+def advance(stream, ids, steps):
+    if not ids:
+        return
+    joined = ",".join(map(str, ids))
+    for assignment in steps:
+        stream.write(f"UPDATE delivery_order SET {assignment} WHERE id IN ({joined});\n")
+
+
+def accounts(stream, user_count):
+    insert(stream, "warehouse", "id, name, longitude, latitude, level, parent_id",
+           [(i, *station, 1 if i == 1 else 2, None if i == 1 else 1)
+            for i, station in STATIONS.items()])
+    insert(stream, "app_user", "id, phone, nickname, password",
+           [(i, f"19000{i:06d}", f"Demo User {i}", DEMO_PASSWORD_HASH)
+            for i in range(1, user_count + 1)])
+    insert(stream, "rider", "id, phone, name, password, position_id",
+           [(i, f"19001{i:06d}", f"Demo Rider {i}", DEMO_PASSWORD_HASH, (2, 3, 1)[(i - 1) % 3])
+            for i in range(1, 22)])
+    insert(stream, "courier", "id, phone, name, password, station_id, current_longitude, current_latitude",
+           [(i, f"19002{i:06d}", f"Demo Courier {i}", DEMO_PASSWORD_HASH, i, *STATIONS[i][1:])
+            for i in STATIONS])
+
+
 def write_seed(stream, order_count, seed):
     rng = random.Random(seed)
     user_count = max(25, order_count // 25)
-    branch_names = {2: "Demo North", 3: "Demo South"}
-    warehouses = [(1, "Demo Hub", 1, None), (2, branch_names[2], 2, 1),
-                  (3, branch_names[3], 2, 1)]
-    riders = [(i, f"19001{i:06d}", f"Demo Rider {i}", DEMO_PASSWORD_HASH,
-               (2, 3)[(i - 1) % 2]) for i in range(1, 21)]
-    users = [(i, f"19000{i:06d}", f"Demo User {i}", DEMO_PASSWORD_HASH)
-             for i in range(1, user_count + 1)]
     epoch = datetime(2026, 1, 1)
-
     stream.write("START TRANSACTION;\n")
-    insert(stream, "warehouse", "id, name, level, parent_id", warehouses)
-    stream.write("UPDATE warehouse SET longitude = 114.10 + id * 0.01, "
-                 "latitude = 22.30 + id * 0.01 WHERE id IN (1, 2, 3);\n")
-    insert(stream, "app_user", "id, phone, nickname, password", users)
-    insert(stream, "rider", "id, phone, name, password, position_id", riders)
+    accounts(stream, user_count)
 
     for start in range(1, order_count + 1, BATCH_SIZE):
-        rows = defaultdict(list)
+        orders, tasks, dispatches, delivered_logistics, delivered_errands = [], [], [], [], []
         for i in range(start, min(start + BATCH_SIZE, order_count + 1)):
             created = epoch + timedelta(minutes=i)
             user_id = rng.randint(1, user_count)
-            logistics = i % 2 == 1
-            business_type = "LOGISTICS" if logistics else "ERRAND"
-            status = rng.choices(["PENDING", "DELIVERED", "CANCELLED"], [60, 35, 5])[0]
-            updated = created if status == "PENDING" else created + timedelta(minutes=30)
-            arrival = rng.choice((2, 3))
-            origin = 5 - arrival
-            if logistics:
-                pickup, dropoff = branch_names[origin], branch_names[arrival]
+            origin = rng.choice((2, 3))
+            arrival = 5 - origin
+            pickup_name, pickup_longitude, pickup_latitude = STATIONS[origin]
+            delivery_name, delivery_longitude, delivery_latitude = STATIONS[arrival]
+            pickup = f"Demo pickup {i % 200 + 1}"
+            dropoff = f"Demo delivery {i % 170 + 1}"
+            complete = rng.random() < 0.35
+            if i % 2 == 1:
                 route = f"{origin}-1-{arrival}"
-                current = arrival if status == "DELIVERED" else origin
-                next_position = 1 if status == "PENDING" else None
-                remaining = "" if status == "DELIVERED" else route
                 weight = rng.randint(1, 50)
+                unit_cost = 10 if weight <= 20 else 20 if weight <= 40 else 30
+                orders.append((i, user_id, "0", pickup_name, delivery_name, pickup, dropoff,
+                               pickup_longitude, pickup_latitude, delivery_longitude, delivery_latitude,
+                               origin, arrival, weight, "WAITING_PICKUP_COURIER", 2 * unit_cost + 10,
+                               created, created, route, route, origin, 1, None, None))
+                if complete:
+                    delivered_logistics.append(i)
+                    time = [created + timedelta(minutes=offset) for offset in (1, 5, 10, 15, 20, 25)]
+                    tasks.extend([(origin, i, "PICKUP_FROM_HOME", pickup, pickup_name, "COMPLETED", time[0], time[1]),
+                                  (arrival, i, "DELIVER_TO_HOME", delivery_name, dropoff, "COMPLETED", time[4], time[5])])
+                    dispatches.extend([(origin - 1, str(i), origin, 1, "COMPLETED", time[1], time[2]),
+                                       (3, str(i), 1, arrival, "COMPLETED", time[2], time[3])])
             else:
-                pickup, dropoff = f"Demo shop {origin}", f"Demo building {i % 200 + 1}"
-                route = current = next_position = remaining = weight = None
-                rows["errands"].append((i, rng.choice(("BUY", "DELIVER", "PICKUP")),
-                                        "Contact recipient on arrival"))
-            rows["logs"].append((i, None, "PENDING", created))
-            rider_id = None
-            if status == "DELIVERED":
-                rider_id = rng.randint(1, len(riders))
-                rows["logs"].append((i, "PENDING", "ACCEPTED", created + timedelta(minutes=5)))
-            if status != "PENDING":
-                previous = "ACCEPTED" if status == "DELIVERED" else "PENDING"
-                rows["logs"].append((i, previous, status, updated))
-            rows["orders"].append((
-                i, user_id, business_type, pickup, dropoff, weight, status, rider_id,
-                rng.randint(10, 80), created, updated, route, remaining, current, next_position
-            ))
-            if logistics and status == "DELIVERED":
-                dispatched = created + timedelta(minutes=5)
-                rows["dispatches"].append((rider_id, str(i), origin, 1, "COMPLETED",
-                                           dispatched, created + timedelta(minutes=15)))
-                rows["dispatches"].append((rider_id, str(i), 1, arrival, "COMPLETED",
-                                           created + timedelta(minutes=15), updated))
-        insert(stream, "delivery_order",
-               "id, user_id, business_type, pickup_address, delivery_address, weight_kg, status, "
-               "rider_id, expected_fee, created_at, updated_at, route, nf_route, current_position, next_position",
-               rows["orders"])
-        insert(stream, "errand_order_detail", "order_id, errand_type, pickup_note", rows["errands"])
-        insert(stream, "order_status_log", "order_id, old_status, new_status, changed_at", rows["logs"])
+                orders.append((i, user_id, "1", pickup, dropoff, pickup, dropoff,
+                               pickup_longitude, pickup_latitude, delivery_longitude, delivery_latitude,
+                               None, None, None, "ERRAND_PENDING", None, created, created,
+                               None, None, None, None, rng.choice(("buy", "send", "collect")),
+                               f"{rng.randrange(10_000):04d}"))
+                if complete:
+                    delivered_errands.append(i)
+        insert(stream, "delivery_order", ORDER_COLUMNS, orders)
+        advance(stream, delivered_logistics, [
+            "status = 'PICKING_UP'",
+            "status = 'PENDING'",
+            "status = 'ACCEPTED', rider_id = pickup_warehouse_id - 1",
+            "status = 'PENDING', rider_id = NULL, current_position = 1, next_position = delivery_warehouse_id, "
+            "nf_route = CONCAT('1-', delivery_warehouse_id)",
+            "status = 'ACCEPTED', rider_id = 3",
+            "status = 'WAITING_DELIVERY_COURIER', rider_id = NULL, "
+            "current_position = delivery_warehouse_id, next_position = NULL, nf_route = ''",
+            "status = 'DELIVERING'",
+            "status = 'DELIVERED', updated_at = created_at + INTERVAL 25 MINUTE",
+        ])
+        advance(stream, delivered_errands, [
+            "status = 'ERRAND_ACCEPTED', rider_id = MOD(id, 21) + 1",
+            "status = 'ERRAND_IN_TRANSIT'",
+            "status = 'DELIVERED', updated_at = created_at + INTERVAL 25 MINUTE",
+        ])
+        insert(stream, "courier_task",
+               "courier_id, order_id, task_type, from_address, to_address, status, created_at, finish_time", tasks)
         insert(stream, "dispatch_record",
-               "rider_id, orders, start_position, end_position, status, created_at, finish_time",
-               rows["dispatches"])
+               "rider_id, orders, start_position, end_position, status, created_at, finish_time", dispatches)
     stream.write("COMMIT;\n")
 
 

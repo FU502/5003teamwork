@@ -8,7 +8,7 @@ import com.example._003.entity.*;
 @RestController
 @RequestMapping("/api/Manager")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "*")
 public class ManagerController {
 
     private final ManagerService managerService;

@@ -2,11 +2,10 @@ package com.example._003.service;
 
 import com.example._003.dto.RegisterRequest;
 import com.example._003.entity.AppUser;
+import com.example._003.entity.Courier;
 import com.example._003.entity.Rider;
 import com.example._003.entity.Warehouse;
-import com.example._003.repository.AppUserRepository;
-import com.example._003.repository.RiderRepository;
-import com.example._003.repository.WarehouseRepository;
+import com.example._003.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -25,6 +24,7 @@ public class RegisterService {
     private final RiderRepository riderRepo;
     private final PasswordEncoder passwordEncoder;
     private final WarehouseRepository warehouseRepository;
+    private final CourierRepository courierRepo;
 
     /** 用户注册 */
     public AppUser registerUser(RegisterRequest req) {
@@ -92,5 +92,38 @@ public class RegisterService {
 
     private ResponseStatusException duplicatePhone() {
         return new ResponseStatusException(HttpStatus.CONFLICT, "该手机号已注册");
+    }
+
+    /** 快递员注册（末端配送员） */
+    public Courier registerCourier(RegisterRequest req) {
+        String phone = validateRegistration(req);
+        if (courierRepo.existsByPhone(phone)) {
+            throw duplicatePhone();
+        }
+        if (req.getPosition() == null || req.getPosition().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择注册仓库");
+        }
+        var station = warehouseRepository.findByName(req.getPosition().strip())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "所属站点不存在"));
+        Courier courier = new Courier();
+        courier.setPhone(phone);
+        courier.setPassword(passwordEncoder.encode(req.getPassword()));
+        courier.setName(req.getName());
+        courier.setStatus("free");
+        courier.setCreatedAt(LocalDateTime.now());
+
+        // 所属站点
+        courier.setStationId(station.getId());
+        courier.setCurrentLongitude(station.getLongitude());
+        courier.setCurrentLatitude(station.getLatitude());
+        courier.setRating(BigDecimal.valueOf(3.0));
+        try {
+            return courierRepo.save(courier);
+        } catch (DataIntegrityViolationException failure) {
+            if (courierRepo.existsByPhone(phone)) {
+                throw duplicatePhone();
+            }
+            throw failure;
+        }
     }
 }

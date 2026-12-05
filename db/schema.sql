@@ -34,15 +34,39 @@ CREATE TABLE rider (
     CONSTRAINT ck_rider_rating CHECK (rating BETWEEN 0 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE courier (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    phone VARCHAR(20) NOT NULL,
+    name VARCHAR(50),
+    password VARCHAR(100) NOT NULL COMMENT 'BCrypt hash',
+    status VARCHAR(20) NOT NULL DEFAULT 'free',
+    rating DECIMAL(3,2) NOT NULL DEFAULT 3.00,
+    station_id BIGINT NOT NULL,
+    current_longitude DECIMAL(10,7),
+    current_latitude DECIMAL(10,7),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_courier_phone UNIQUE (phone),
+    CONSTRAINT fk_courier_station FOREIGN KEY (station_id) REFERENCES warehouse (id),
+    CONSTRAINT ck_courier_rating CHECK (rating BETWEEN 0 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE delivery_order (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NOT NULL,
     business_type VARCHAR(20) NOT NULL,
     pickup_address VARCHAR(255) NOT NULL,
     delivery_address VARCHAR(255) NOT NULL,
+    pickup_real_address VARCHAR(255),
+    pickup_longitude DECIMAL(10,7),
+    pickup_latitude DECIMAL(10,7),
+    delivery_real_address VARCHAR(255),
+    delivery_longitude DECIMAL(10,7),
+    delivery_latitude DECIMAL(10,7),
+    pickup_warehouse_id BIGINT,
+    delivery_warehouse_id BIGINT,
     item_desc VARCHAR(255),
     weight_kg DECIMAL(8,2),
-    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    status VARCHAR(32) NOT NULL,
     rider_id BIGINT,
     expected_fee DECIMAL(10,2),
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -54,9 +78,11 @@ CREATE TABLE delivery_order (
     KEY idx_delivery_order_status (status),
     CONSTRAINT fk_delivery_order_user FOREIGN KEY (user_id) REFERENCES app_user (id),
     CONSTRAINT fk_delivery_order_rider FOREIGN KEY (rider_id) REFERENCES rider (id),
+    CONSTRAINT fk_delivery_order_pickup FOREIGN KEY (pickup_warehouse_id) REFERENCES warehouse (id),
+    CONSTRAINT fk_delivery_order_delivery FOREIGN KEY (delivery_warehouse_id) REFERENCES warehouse (id),
     CONSTRAINT fk_delivery_order_current FOREIGN KEY (current_position) REFERENCES warehouse (id),
     CONSTRAINT fk_delivery_order_next FOREIGN KEY (next_position) REFERENCES warehouse (id),
-    CONSTRAINT ck_delivery_order_type CHECK (business_type IN ('LOGISTICS', 'ERRAND', '0', '1'))
+    CONSTRAINT ck_delivery_order_type CHECK (business_type IN ('0', '1'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE dispatch_record (
@@ -73,22 +99,16 @@ CREATE TABLE dispatch_record (
     CONSTRAINT fk_dispatch_end FOREIGN KEY (end_position) REFERENCES warehouse (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE order_status_log (
+CREATE TABLE courier_task (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    courier_id BIGINT NOT NULL,
     order_id BIGINT NOT NULL,
-    old_status VARCHAR(20),
-    new_status VARCHAR(20) NOT NULL,
-    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_order_history (order_id, changed_at, id),
-    CONSTRAINT fk_order_history_order FOREIGN KEY (order_id) REFERENCES delivery_order (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE errand_order_detail (
-    order_id BIGINT NOT NULL PRIMARY KEY,
-    errand_type VARCHAR(20) NOT NULL,
-    pickup_note VARCHAR(255),
-    verification_code_hash VARCHAR(128),
-    verified_at DATETIME,
-    CONSTRAINT fk_errand_detail_order FOREIGN KEY (order_id) REFERENCES delivery_order (id),
-    CONSTRAINT ck_errand_type CHECK (errand_type IN ('BUY', 'DELIVER', 'PICKUP'))
+    task_type VARCHAR(24) NOT NULL,
+    from_address VARCHAR(255),
+    to_address VARCHAR(255),
+    status VARCHAR(20) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finish_time DATETIME,
+    CONSTRAINT fk_courier_task_courier FOREIGN KEY (courier_id) REFERENCES courier (id),
+    CONSTRAINT fk_courier_task_order FOREIGN KEY (order_id) REFERENCES delivery_order (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
