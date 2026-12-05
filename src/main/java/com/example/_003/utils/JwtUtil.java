@@ -1,62 +1,49 @@
 package com.example._003.utils;
 
+import com.example._003.configure.OrderActor;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
 @Component
 public class JwtUtil {
+    private final SecretKey key;
 
-    // 密钥（必须至少 32 个字符，否则 HMAC-SHA256 会报错）
-    private static final String SECRET_STRING = "YourSuperSecretKeyForJwtTokenMustBeLongEnough123456!";
-    private final SecretKey key = Keys.hmacShaKeyFor(SECRET_STRING.getBytes());
+    public JwtUtil(@Value("${APP_JWT_SECRET:}") String secret) {
+        key = secret.isBlank()
+                ? Jwts.SIG.HS256.key().build()
+                : Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+    }
 
-    // 过期时间：24小时（毫秒）
-    private static final long EXPIRATION_TIME = 86400000;
-
-    /**
-     * 生成 Token
-     */
-    public String generateToken(String phone) {
+    public String generateToken(long accountId, OrderActor.Role role) {
+        Instant now = Instant.now();
         return Jwts.builder()
-                .subject(phone) // 主题，一般存用户唯一标识
-                .issuedAt(new Date()) // 签发时间
-                .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME)) // 过期时间
-                .signWith(key) // 签名
+                .subject(Long.toString(accountId))
+                .claim("role", role.name())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(24, ChronoUnit.HOURS)))
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 
-    /**
-     * 解析 Token 获取 Claims
-     */
-    public Claims extractClaims(String token) {
-        return Jwts.parser()
+    public OrderActor parseActor(String token) {
+        Claims claims = Jwts.parser()
                 .verifyWith(key)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-    }
-
-    /**
-     * 验证 Token 是否有效
-     */
-    public boolean validateToken(String token) {
-        try {
-            extractClaims(token);
-            return true;
-        } catch (Exception e) {
-            return false;
+        String role = claims.get("role", String.class);
+        if (role == null || claims.getExpiration() == null) {
+            throw new IllegalArgumentException("Token is missing role or expiration");
         }
-    }
-
-    /**
-     * 从 Token 中获取手机号（用户名）
-     */
-    public String getPhoneFromToken(String token) {
-        return extractClaims(token).getSubject();
+        return new OrderActor(Long.parseLong(claims.getSubject()), OrderActor.Role.valueOf(role));
     }
 }

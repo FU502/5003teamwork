@@ -1,6 +1,7 @@
 package com.example._003.entity;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -19,6 +20,16 @@ public class DeliveryOrder {
 
     @Column(name = "business_type", nullable = false)
     private String businessType;
+
+    @Column(name = "errand_type", length = 16)
+    private String errandType;
+
+    @Column(name = "pickup_code")
+    private String pickupCode;
+
+    @JsonIgnore
+    @Column(name = "verify_code", length = 4)
+    private String verifyCode;
     // type = 0 正常运送， type = 1 跑腿
 
     // ===== 站点名（干线用，语义为「最近的站点名称」，系统计算得出） =====

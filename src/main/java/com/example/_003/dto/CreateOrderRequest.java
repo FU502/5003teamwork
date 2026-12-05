@@ -19,6 +19,9 @@ public class CreateOrderRequest {
         private BigDecimal deliveryLongitude;
         private BigDecimal deliveryLatitude;
 
+        private String errandType;          // buy / send / collect
+        private String pickupCode;          // 取件备注
+
         private String itemDesc;
         private BigDecimal weightKg;
 }

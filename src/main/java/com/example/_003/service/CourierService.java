@@ -8,6 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -42,18 +45,14 @@ public class CourierService {
      */
     @Transactional
     public CourierTask takePickup(Long courierId, Long orderId) {
-        Courier courier = courierRepo.findById(courierId)
-                .orElseThrow(() -> new RuntimeException("快递员不存在"));
-
-        if ("BUSY".equals(courier.getStatus())) {
-            throw new RuntimeException("您当前忙碌，无法接新单");
+        Courier courier = lockCourier(courierId);
+        if ("BUSY".equalsIgnoreCase(courier.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "您当前忙碌，无法接新单");
         }
-
-        DeliveryOrder order = orderRepo.findById(orderId)
-                .orElseThrow(() -> new RuntimeException("订单不存在"));
+        DeliveryOrder order = lockOrder(orderId);
 
         if (!"WAITING_PICKUP_COURIER".equals(order.getStatus())) {
-            throw new RuntimeException("该订单当前不可取件");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该订单当前不可取件");
         }
         if (!courier.getStationId().equals(order.getPickupWarehouseId())) {
             throw new RuntimeException("该订单不在您所属站点的服务范围内");
@@ -84,15 +83,16 @@ public class CourierService {
      * 完成取件：件已送到起始站点，转入干线池
      */
     @Transactional
-    public String completePickup(Long taskId) {
-        CourierTask task = courierTaskRepo.findById(taskId)
-                .orElseThrow(() -> new RuntimeException("任务不存在"));
-
-        if ("COMPLETED".equals(task.getStatus())) {
-            throw new RuntimeException("该任务已完成，请勿重复操作");
+    public String completePickup(long courierId, Long taskId) {
+        Courier courier = lockCourier(courierId);
+        CourierTask task = lockTask(courierId, taskId);
+        if (!"DISPATCHED".equals(task.getStatus()) || !"PICKUP_FROM_HOME".equals(task.getTaskType())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "任务当前状态不允许完成");
         }
-        if (!"PICKUP_FROM_HOME".equals(task.getTaskType())) {
-            throw new RuntimeException("任务类型错误");
+
+        DeliveryOrder order = lockOrder(task.getOrderId());
+        if (!"PICKING_UP".equals(order.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "订单当前状态不允许完成任务");
         }
 
         task.setStatus("COMPLETED");
@@ -100,11 +100,9 @@ public class CourierService {
         courierTaskRepo.save(task);
 
         // 释放快递员
-        Courier courier = courierRepo.findById(task.getCourierId()).orElseThrow();
         courier.setStatus("free");
         courierRepo.save(courier);
 
-        DeliveryOrder order = orderRepo.findById(task.getOrderId()).orElseThrow();
         order.setUpdatedAt(LocalDateTime.now());
 
         // 判断起终点是否同一站点：是则干线跳过，直接进入末端配送
@@ -135,18 +133,14 @@ public class CourierService {
      */
     @Transactional
     public CourierTask takeDelivery(Long courierId, Long orderId) {
-        Courier courier = courierRepo.findById(courierId)
-                .orElseThrow(() -> new RuntimeException("快递员不存在"));
-
-        if ("BUSY".equals(courier.getStatus())) {
-            throw new RuntimeException("您当前忙碌，无法接新单");
+        Courier courier = lockCourier(courierId);
+        if ("BUSY".equalsIgnoreCase(courier.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "您当前忙碌，无法接新单");
         }
-
-        DeliveryOrder order = orderRepo.findById(orderId)
-                .orElseThrow(() -> new RuntimeException("订单不存在"));
+        DeliveryOrder order = lockOrder(orderId);
 
         if (!"WAITING_DELIVERY_COURIER".equals(order.getStatus())) {
-            throw new RuntimeException("该订单当前不可配送");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该订单当前不可配送");
         }
         if (!courier.getStationId().equals(order.getDeliveryWarehouseId())) {
             throw new RuntimeException("该订单不在您所属站点的服务范围内");
@@ -175,26 +169,25 @@ public class CourierService {
      * 完成送货：订单终态 DELIVERED
      */
     @Transactional
-    public String completeDelivery(Long taskId) {
-        CourierTask task = courierTaskRepo.findById(taskId)
-                .orElseThrow(() -> new RuntimeException("任务不存在"));
-
-        if ("COMPLETED".equals(task.getStatus())) {
-            throw new RuntimeException("该任务已完成，请勿重复操作");
+    public String completeDelivery(long courierId, Long taskId) {
+        Courier courier = lockCourier(courierId);
+        CourierTask task = lockTask(courierId, taskId);
+        if (!"DISPATCHED".equals(task.getStatus()) || !"DELIVER_TO_HOME".equals(task.getTaskType())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "任务当前状态不允许完成");
         }
-        if (!"DELIVER_TO_HOME".equals(task.getTaskType())) {
-            throw new RuntimeException("任务类型错误");
+
+        DeliveryOrder order = lockOrder(task.getOrderId());
+        if (!"DELIVERING".equals(order.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "订单当前状态不允许完成任务");
         }
 
         task.setStatus("COMPLETED");
         task.setFinishTime(LocalDateTime.now());
         courierTaskRepo.save(task);
 
-        Courier courier = courierRepo.findById(task.getCourierId()).orElseThrow();
         courier.setStatus("free");
         courierRepo.save(courier);
 
-        DeliveryOrder order = orderRepo.findById(task.getOrderId()).orElseThrow();
         order.setStatus("DELIVERED");
         order.setUpdatedAt(LocalDateTime.now());
         orderRepo.save(order);
@@ -207,6 +200,22 @@ public class CourierService {
      */
     public List<CourierTask> getMyTasks(Long courierId) {
         return courierTaskRepo.findByCourierIdAndStatus(courierId, "DISPATCHED");
+    }
+
+    private Courier lockCourier(long id) {
+        return courierRepo.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "快递员不存在"));
+    }
+
+    private DeliveryOrder lockOrder(long id) {
+        return orderRepo.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "订单不存在"));
+    }
+
+    private CourierTask lockTask(long courierId, long taskId) {
+        return courierTaskRepo.findByIdForUpdate(taskId)
+                .filter(task -> Objects.equals(task.getCourierId(), courierId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "任务不存在"));
     }
 
     // 内部辅助：查站点名，注入 WarehouseRepository 会更好，这里简化
