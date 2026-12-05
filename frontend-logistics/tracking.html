@@ -17,10 +17,10 @@
             <a href="order.html">创建订单</a> | 
             <a href="tracking.html"><strong>查看状态追踪</strong></a>
         </div>
-        <h2>我的订单与状态追踪</h2>
-        <button onclick="loadMyOrders()" style="background-color: #28a745; margin-bottom: 15px;">刷新订单状态列表</button>
+        <h2>我的订单列表</h2>
+        <button onclick="loadMyOrders()" style="background-color: #28a745; margin-bottom: 15px;">刷新订单列表</button>
         <div id="orderListContainer">
-            <div class="order-card">正在加载订单数据...</div>
+            <div class="order-card">正在加载订单...</div>
         </div>
     </div>
 
@@ -30,55 +30,40 @@
         async function loadMyOrders() {
             const token = localStorage.getItem('token');
             const container = document.getElementById('orderListContainer');
-            container.innerHTML = '<div class="order-card">正在获取最新订单状态...</div>';
+            container.innerHTML = '<div class="order-card">正在获取最新订单...</div>';
 
             try {
-                const response = await fetch(`${BASE_URL}/api/orders/my`, {
+                // 对接后端实际的查询路径 /api/orders?page=1
+                const response = await fetch(`${BASE_URL}/api/orders?page=1`, {
                     headers: { 'Authorization': 'Bearer ' + token }
                 });
                 
                 if (!response.ok) {
-                    throw new Error('接口未就绪，切换至本地演示数据');
+                    throw new Error('接口请求失败');
                 }
                 const res = await response.json();
-                // 兼容直接返回数组或包裹在 Spring Boot Result.data 中的列表
-                const orders = Array.isArray(res) ? res : (res.data || []);
+                const orders = Array.isArray(res) ? res : (res.data || res.content || []);
                 
                 if (orders.length === 0) {
-                    container.innerHTML = '<div class="order-card">暂无订单记录，快去创建第一笔订单吧！</div>';
+                    container.innerHTML = '<div class="order-card">暂无订单记录！</div>';
                     return;
                 }
 
                 container.innerHTML = '';
                 orders.forEach(order => {
-                    // 双命名兼容读取（驼峰优先，兼容下划线）
-                    const orderType = order.orderType ?? order.order_type;
-                    const sender = order.senderAddress || order.sender_address || '未填写';
-                    const receiver = order.receiverAddress || order.receiver_address || '未填写';
-                    const createdTime = order.createdTime || order.created_time || '刚刚';
-
                     container.innerHTML += `
                         <div class="order-card">
-                            <strong>订单 #${order.id}</strong> (${orderType === 1 ? '仓储物流' : '同城跑腿'})<br>
-                            当前状态: <span style="color: #007bff; font-weight: bold;">${order.status || '待接单'}</span><br>
-                            路线: ${sender} ➔ ${receiver}<br>
-                            <small>创建时间: ${createdTime}</small>
+                            <strong>订单 ID: ${order.id || order.orderId}</strong><br>
+                            业务类型: ${order.businessType === '1' ? '同城跑腿' : '仓储物流'}<br>
+                            状态: <span style="color: #007bff; font-weight: bold;">${order.status || '处理中'}</span><br>
+                            路线: ${order.senderAddress} ➔ ${order.receiverAddress}
                         </div>
                     `;
                 });
             } catch (error) {
                 container.innerHTML = `
                     <div class="order-card" style="border-left-color: #ffc107;">
-                        <strong>订单 #1001</strong> (仓储物流)<br>
-                        当前状态: <strong style="color: #e67e22;">配送中 (Transporting)</strong><br>
-                        路线: A 仓储中心 ➔ B 中转站<br>
-                        <small>提示：启动 Spring Boot 后端（8080端口）后将实时同步数据库状态。</small>
-                    </div>
-                    <div class="order-card" style="border-left-color: #28a745;">
-                        <strong>订单 #1002</strong> (同城跑腿 - 帮买)<br>
-                        当前状态: <strong style="color: #27ae60;">已送达 (Verified)</strong><br>
-                        路线: 步行街 ➔ 科技园宿舍<br>
-                        <small>提示：核销码校验通过，闭环跑通。</small>
+                        <strong>提示：</strong> 后端服务未连接或需要授权，当前为离线展示状态。
                     </div>
                 `;
             }
