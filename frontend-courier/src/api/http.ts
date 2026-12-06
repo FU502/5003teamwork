@@ -42,6 +42,12 @@ const BACKEND_MESSAGES: Record<string, string> = {
   '请选择注册仓库': 'Please select a station',
   '无注册地点': 'Station not found',
   '所属站点不存在': 'Station not found',
+  '该骑手目前没有进行中的派送任务': 'No active trunk trip',
+  '部分订单不存在': 'Some orders no longer exist',
+  '订单状态不可接': 'This order cannot be taken',
+  '所选订单路线不一致，无法合并配送': 'Selected orders have different routes',
+  '订单不在您当前所在站点': 'The order is not at your station',
+  '请选择要接的订单': 'Please select at least one order',
 }
 
 function translate(message: string): string {
@@ -57,6 +63,13 @@ http.interceptors.response.use(
     const raw = error.response?.data?.message || error.message || 'Request failed'
     const message = translate(raw)
     const isLoginRequest = Boolean(error.config?.url?.includes('/api/login/'))
+    // Some calls (e.g. "current trunk trip") are expected to fail with 404/400
+    // when there is nothing to show; they opt out of the toast.
+    const silent = Boolean((error.config as { silent?: boolean } | undefined)?.silent)
+
+    if (silent) {
+      return Promise.reject(new Error(message))
+    }
 
     if (status === 401 && !isLoginRequest) {
       clearAuth()

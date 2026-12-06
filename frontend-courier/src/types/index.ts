@@ -60,6 +60,18 @@ export interface CourierTask {
   finishTime?: string | null
 }
 
+/** One trunk trip; `orders` is a legacy CSV string such as "12,13". */
+export interface DispatchRecord {
+  id: number
+  riderId: number
+  orders: string
+  startPosition: number
+  endPosition: number
+  status: 'DISPATCHED' | 'COMPLETED'
+  createdAt?: string
+  finishTime?: string | null
+}
+
 export interface Warehouse {
   id: number
   name: string

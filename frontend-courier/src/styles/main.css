@@ -101,6 +101,10 @@ button {
   z-index: 20;
 }
 
+.tabbar--triple {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .tabbar__item {
   display: flex;
   align-items: center;

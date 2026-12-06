@@ -32,6 +32,12 @@ const router = createRouter({
           component: () => import('@/views/ErrandMineView.vue'),
           meta: { role: 'rider' },
         },
+        {
+          path: 'trunk',
+          name: 'trunk',
+          component: () => import('@/views/TrunkView.vue'),
+          meta: { role: 'rider' },
+        },
         // courier (logistics last mile)
         {
           path: 'hall',

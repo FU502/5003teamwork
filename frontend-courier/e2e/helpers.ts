@@ -148,7 +148,7 @@ async function createOrder(
     token: user.token,
     body: {
       businessType,
-      itemDesc: 'E2E 测试件',
+      itemDesc: 'E2E test parcel',
       pickupRealAddress: `${pickup.name} 测试取件点`,
       pickupLongitude: pickup.longitude,
       pickupLatitude: pickup.latitude,
@@ -244,11 +244,48 @@ export async function prepareErrandOrder(): Promise<PreparedErrand> {
   const user = await registerUser()
   const order = await createOrder(user, '1', pickup, delivery, {
     errandType: 'send',
-    pickupCode: '轻拿轻放',
+    pickupCode: 'Handle with care',
   })
   const detail = await orderDetail(user, order.id)
   if (!detail.verifyCode) throw new Error('backend did not return a verify code')
 
   const rider = await registerRider(pickup.name)
   return { orderId: order.id, verifyCode: detail.verifyCode, phone: rider.phone, rider }
+}
+
+// ---- trunk preparation --------------------------------------------------
+
+export interface PreparedTrunk {
+  orderId: number
+  phone: string
+  /** Immediate next station of the order (the trunk API matches nextPosition). */
+  nextStation: string
+}
+
+/**
+ * A logistics order that already left the pickup station and waits for a trunk
+ * rider to carry it to the next station.
+ */
+export async function prepareTrunkOrder(): Promise<PreparedTrunk> {
+  const [pickup, delivery] = await twoLeafStations()
+  const user = await registerUser()
+  const order = await createOrder(user, '0', pickup, delivery, { weightKg: 5 })
+
+  const courier = await registerCourier(order.pickupAddress)
+  const task = await call<{ id: number }>(`/api/courier/${courier.id}/take-pickup/${order.id}`, {
+    method: 'POST',
+    token: courier.token,
+  })
+  await call(`/api/courier/task/${task.id}/complete-pickup`, {
+    method: 'PUT',
+    token: courier.token,
+  })
+
+  const rider = await registerRider(order.pickupAddress)
+  const { order: current } = await orderDetail(user, order.id)
+  const all = await warehouses()
+  const nextStation = current.nextPosition
+    ? stationById(all, current.nextPosition).name
+    : order.deliveryAddress
+  return { orderId: order.id, phone: rider.phone, nextStation }
 }

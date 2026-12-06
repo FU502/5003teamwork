@@ -6,7 +6,7 @@ import { auth, clearAuth } from '@/stores/auth'
 
 const router = useRouter()
 
-const roleLabel = computed(() => (auth.role === 'rider' ? 'Errand Rider' : 'Last-mile Courier'))
+const roleLabel = computed(() => (auth.role === 'rider' ? 'Rider' : 'Last-mile Courier'))
 
 async function onLogout() {
   try {
@@ -43,15 +43,19 @@ async function onLogout() {
       <router-view />
     </main>
 
-    <nav class="tabbar">
+    <nav class="tabbar" :class="{ 'tabbar--triple': auth.role === 'rider' }">
       <template v-if="auth.role === 'rider'">
         <router-link to="/errands" class="tabbar__item">
           <el-icon><Van /></el-icon>
-          Errand Hall
+          Errands
         </router-link>
         <router-link to="/errands/mine" class="tabbar__item">
           <el-icon><List /></el-icon>
           My Errands
+        </router-link>
+        <router-link to="/trunk" class="tabbar__item">
+          <el-icon><Position /></el-icon>
+          Trunk
         </router-link>
       </template>
       <template v-else>
