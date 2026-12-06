@@ -1,11 +1,31 @@
-### 用户注册
-POST http://localhost:8080/api/register/UserRegister
-Content-Type: application/json
-
-{"phone": 13800138000, "password": "123456"}
-
-### 用户登录
+### 用户登录（演示账号来自 db/generate_seed.py）
 POST http://localhost:8080/api/login/UserLogin
 Content-Type: application/json
 
-{"phone": 13800138000, "password": "123456"}
+{"phone": "19000000001", "password": "Demo5003!"}
+
+### 用户注册（手机号不能重复，重复会返回 409）
+POST http://localhost:8080/api/register/UserRegister
+Content-Type: application/json
+
+{"phone": "19900000001", "password": "Demo5003!", "name": "Demo User"}
+
+### 我的订单（分页；需要把登录返回的 token 粘到下面）
+GET http://localhost:8080/api/orders?page=1&pageSize=10
+Authorization: Bearer <paste-token-here>
+
+### 骑手登录（跑腿骑手 Demo North）
+POST http://localhost:8080/api/login/RiderLogin
+Content-Type: application/json
+
+{"phone": "19001000001", "password": "Demo5003!"}
+
+### 跑腿待接单列表（需要骑手 token）
+GET http://localhost:8080/api/orders/errands?scope=available&page=1&pageSize=20
+Authorization: Bearer <paste-rider-token-here>
+
+### 快递员登录（末端快递员 Demo North）
+POST http://localhost:8080/api/login/CourierLogin
+Content-Type: application/json
+
+{"phone": "19002000002", "password": "Demo5003!"}

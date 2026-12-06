@@ -28,7 +28,8 @@
 └── pom.xml
 ```
 
-> 用户端（下单/追踪）目前在 `member4-frontend` 分支，尚未合并到 main。
+> 两个前端都已合并到 main：`frontend-logistics/` 是用户端（静态 HTML，需要本地静态服务器），
+> `frontend-courier/` 是骑手端（Vue3 + Vite）。
 
 ## 环境依赖
 
@@ -73,7 +74,22 @@ export APP_JWT_SECRET=$(openssl rand -base64 32)
 ./mvnw spring-boot:run -Dspring-boot.run.arguments="--spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MariaDBDialect"
 ```
 
-### 3. 启动骑手端
+### 3. 启动用户端
+
+用户端是纯静态页面，必须通过 HTTP 打开（直接双击 `index.html` 用 `file://` 会受浏览器限制）。
+
+任选一种：
+
+```bash
+# 方式 A：Python 自带静态服务器
+cd frontend-logistics
+python -m http.server 5500
+# 打开 http://127.0.0.1:5500/index.html
+
+# 方式 B：VS Code 里右键 frontend-logistics/index.html → Open with Live Server
+```
+
+### 4. 启动骑手端
 
 ```bash
 cd frontend-courier
@@ -81,13 +97,15 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-### 4. 演示账号
+### 5. 演示账号
 
 | 身份 | 手机号 | 密码 | 绑定站点 |
 |---|---|---|---|
-| 普通用户 | 19000000001 | `Demo5003!` | — |
-| 干线骑手 | 19001000001 | `Demo5003!` | Demo North |
-| 末端快递员 | 19002000002 | `Demo5003!` | Demo North |
+| 普通用户（用户端） | 19000000001 | `Demo5003!` | — |
+| 跑腿骑手（骑手端） | 19001000001 | `Demo5003!` | Demo North |
+| 末端快递员（骑手端） | 19002000002 | `Demo5003!` | Demo North |
+
+> 用户端登录页只有 **Phone Number** 一个字段，没有「用户名」，直接填上表里的手机号即可。
 
 更多账号由 `db/generate_seed.py` 批量生成（`19001xxxxxxx` 为骑手，`19002xxxxxxx` 为快递员）。
 
