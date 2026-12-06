@@ -38,7 +38,7 @@ frontend-courier/
 │   ├── utils/status.ts      # 11 态订单映射、跑腿类型、格式化
 │   ├── views/               # Login / ErrandHall / ErrandMine / Hall / Tasks
 │   └── types/index.ts       # 与 Java 实体对齐的类型
-├── e2e/                     # 5 条 Playwright 用例 + 动态造数
+├── e2e/                     # 7 条 Playwright 用例 + 动态造数
 └── playwright.config.ts
 ```
 
@@ -91,11 +91,14 @@ npm run dev                # http://localhost:5173
 
 | 页面 | 路由 | 说明 |
 |---|---|---|
-| 登录 | `/login` | 跑腿骑手 / 末端跑腿员 双身份切换 |
+| 登录 / 注册 | `/login` | 跑腿骑手 / 末端跑腿员 双身份；注册页用一个下拉框在「Errand Rider / Last-mile Courier」间切换，并选择所属站点 |
 | 跑腿大厅 | `/errands` | 待接跑腿单，接单前二次确认 |
 | 我的跑腿单 | `/errands/mine` | 确认取货、输入 4 位核销码送达 |
 | 接单大厅 | `/hall` | 物流末端：待取件 / 待送货 双 Tab |
 | 我的任务 | `/tasks` | 物流末端任务，完成取件/送达 |
+
+注册走 `POST /api/register/RiderRegister` 或 `POST /api/register/CourierRegister`，
+站点下拉的选项来自 `GET /api/warehouse/getWarehouse`（公开接口）。
 
 角色守卫写在 `router/index.ts`：跑腿骑手访问 `/hall` 会被送回 `/errands`，反之亦然。
 
@@ -130,6 +133,9 @@ npx playwright test
 | `pickup.spec.ts` | 物流：取件大厅 → 接取件单 → 完成取件；错误密码留在登录页 |
 | `delivery.spec.ts` | 物流：待送货 Tab → 接送货单 → 确认送达（自动走完干线接力造数） |
 | `errand.spec.ts` | 跑腿：接单 → 确认取货 → 核销码送达；错误核销码被拒绝 |
+| `register.spec.ts` | 注册新骑手 → 自动回填登录 → 登录成功；重复手机号返回 409 提示 |
+
+共 7 条用例。
 
 截图输出到 `e2e/__screenshots__/`（已 gitignore，报告用图在 `docs/screenshots/`）。
 

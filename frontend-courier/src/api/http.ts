@@ -34,6 +34,14 @@ const BACKEND_MESSAGES: Record<string, string> = {
   '该订单不在您所属站点的服务范围内': 'This order is outside your station area',
   '只能操作自己的账号': 'You can only operate your own account',
   '当前账号角色不能执行该操作': 'Your role cannot perform this action',
+  // registration
+  '该手机号已注册': 'This phone number is already registered',
+  '请输入有效手机号': 'Please enter a valid phone number',
+  '密码不能为空且不能超过 72 字节': 'Password is required and must be at most 72 bytes',
+  '名称不能超过 50 个字符': 'Name must be at most 50 characters',
+  '请选择注册仓库': 'Please select a station',
+  '无注册地点': 'Station not found',
+  '所属站点不存在': 'Station not found',
 }
 
 function translate(message: string): string {

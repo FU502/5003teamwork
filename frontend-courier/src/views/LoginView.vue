@@ -3,16 +3,25 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { courierLogin } from '@/api/courier'
+import { fetchStations, registerCourier, registerRider } from '@/api/accounts'
 import { setAuth } from '@/stores/auth'
+import type { Warehouse } from '@/types'
 
 type Mode = 'rider' | 'courier'
+type Screen = 'login' | 'register'
 
 const router = useRouter()
 const route = useRoute()
 
+const screen = ref<Screen>('login')
 const mode = ref<Mode>('rider')
-const form = reactive({ phone: '19001000001', password: 'Demo5003!' })
 const loading = ref(false)
+const registering = ref(false)
+
+const form = reactive({ phone: '19001000001', password: 'Demo5003!' })
+const regForm = reactive({ phone: '', password: '', name: '', station: '' })
+const stations = ref<Warehouse[]>([])
+const stationsLoaded = ref(false)
 
 // Accounts created by db/generate_seed.py (see db/README.md)
 const demoAccounts: Record<Mode, Array<{ label: string; phone: string }>> = {
@@ -37,7 +46,25 @@ function useDemo(phone: string) {
   form.password = 'Demo5003!'
 }
 
-async function submit() {
+async function loadStations() {
+  if (stationsLoaded.value) return
+  try {
+    stations.value = await fetchStations()
+    stationsLoaded.value = true
+    if (stations.value.length > 0 && !regForm.station) {
+      regForm.station = stations.value[0].name
+    }
+  } catch {
+    // interceptor already reported the failure
+  }
+}
+
+async function openRegister() {
+  screen.value = 'register'
+  await loadStations()
+}
+
+async function submitLogin() {
   if (!form.phone || !form.password) {
     ElMessage.warning('Please enter phone number and password')
     return
@@ -63,6 +90,49 @@ async function submit() {
     loading.value = false
   }
 }
+
+async function submitRegister() {
+  if (!/^[+]?[0-9]{6,19}$/.test(regForm.phone)) {
+    ElMessage.warning('Please enter a valid phone number')
+    return
+  }
+  if (!regForm.password) {
+    ElMessage.warning('Please enter a password')
+    return
+  }
+  await loadStations()
+  if (!regForm.station) {
+    ElMessage.warning('Please select a station')
+    return
+  }
+
+  registering.value = true
+  try {
+    const payload = {
+      phone: regForm.phone,
+      password: regForm.password,
+      name: regForm.name || undefined,
+      position: regForm.station,
+    }
+    if (mode.value === 'rider') {
+      await registerRider(payload)
+    } else {
+      await registerCourier(payload)
+    }
+    ElMessage.success('Account created. Please sign in.')
+    // prefill the login form with the new account
+    form.phone = regForm.phone
+    form.password = regForm.password
+    screen.value = 'login'
+    regForm.phone = ''
+    regForm.password = ''
+    regForm.name = ''
+  } catch {
+    // interceptor already reported the failure (e.g. phone already registered)
+  } finally {
+    registering.value = false
+  }
+}
 </script>
 
 <template>
@@ -74,60 +144,122 @@ async function submit() {
     </div>
 
     <section class="login-card">
-      <div class="role-switch">
+      <div class="mode-switch" role="tablist" aria-label="Authentication mode">
         <button
-          class="role-switch__item"
-          :class="{ 'role-switch__item--active': mode === 'rider' }"
-          @click="switchMode('rider')"
+          class="mode-switch__item"
+          role="tab"
+          :aria-selected="screen === 'login'"
+          :class="{ 'mode-switch__item--active': screen === 'login' }"
+          @click="screen = 'login'"
         >
-          Errand Rider
-          <small>Buy / Send / Collect</small>
+          Sign in
         </button>
         <button
-          class="role-switch__item"
-          :class="{ 'role-switch__item--active': mode === 'courier' }"
-          @click="switchMode('courier')"
+          class="mode-switch__item"
+          role="tab"
+          :aria-selected="screen === 'register'"
+          :class="{ 'mode-switch__item--active': screen === 'register' }"
+          @click="openRegister"
         >
-          Last-mile Courier
-          <small>Logistics final leg</small>
+          Register
         </button>
       </div>
 
-      <el-form label-position="top" @submit.prevent="submit">
-        <el-form-item label="Phone number">
-          <el-input v-model="form.phone" placeholder="Registered phone number" clearable size="large" />
-        </el-form-item>
-        <el-form-item label="Password">
-          <el-input
-            v-model="form.password"
-            type="password"
-            placeholder="Password"
-            show-password
-            size="large"
-            @keyup.enter="submit"
-          />
-        </el-form-item>
-        <el-button type="primary" size="large" class="login-submit" :loading="loading" @click="submit">
-          Sign in
-        </el-button>
-      </el-form>
-
-      <div class="login-demo">
-        <p class="login-demo__title">Demo accounts (password: Demo5003!)</p>
-        <div class="login-demo__list">
+      <!-- ------------------------------ sign in ------------------------------ -->
+      <template v-if="screen === 'login'">
+        <div class="role-switch">
           <button
-            v-for="item in demoAccounts[mode]"
-            :key="item.phone"
-            class="login-demo__chip"
-            @click="useDemo(item.phone)"
+            class="role-switch__item"
+            :class="{ 'role-switch__item--active': mode === 'rider' }"
+            @click="switchMode('rider')"
           >
-            {{ item.label }} · {{ item.phone }}
+            Errand Rider
+            <small>Buy / Send / Collect</small>
+          </button>
+          <button
+            class="role-switch__item"
+            :class="{ 'role-switch__item--active': mode === 'courier' }"
+            @click="switchMode('courier')"
+          >
+            Last-mile Courier
+            <small>Logistics final leg</small>
           </button>
         </div>
-      </div>
+
+        <el-form label-position="top" @submit.prevent="submitLogin">
+          <el-form-item label="Phone number">
+            <el-input v-model="form.phone" placeholder="Registered phone number" clearable size="large" />
+          </el-form-item>
+          <el-form-item label="Password">
+            <el-input
+              v-model="form.password"
+              type="password"
+              placeholder="Password"
+              show-password
+              size="large"
+              @keyup.enter="submitLogin"
+            />
+          </el-form-item>
+          <el-button type="primary" size="large" class="login-submit" :loading="loading" @click="submitLogin">
+            Sign in
+          </el-button>
+        </el-form>
+
+        <div class="login-demo">
+          <p class="login-demo__title">Demo accounts (password: Demo5003!)</p>
+          <div class="login-demo__list">
+            <button
+              v-for="item in demoAccounts[mode]"
+              :key="item.phone"
+              class="login-demo__chip"
+              @click="useDemo(item.phone)"
+            >
+              {{ item.label }} · {{ item.phone }}
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <!-- ------------------------------ register ----------------------------- -->
+      <template v-else>
+        <el-form label-position="top" @submit.prevent="submitRegister">
+          <el-form-item label="Account type">
+            <el-select v-model="mode" size="large" style="width: 100%">
+              <el-option label="Errand Rider" value="rider" />
+              <el-option label="Last-mile Courier" value="courier" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="Phone number">
+            <el-input v-model="regForm.phone" placeholder="e.g. 19001000009" clearable size="large" />
+          </el-form-item>
+          <el-form-item label="Password">
+            <el-input v-model="regForm.password" type="password" placeholder="Password" show-password size="large" />
+          </el-form-item>
+          <el-form-item label="Full name (optional)">
+            <el-input v-model="regForm.name" placeholder="Your name" clearable size="large" />
+          </el-form-item>
+          <el-form-item label="Station">
+            <el-select v-model="regForm.station" placeholder="Select your station" size="large" style="width: 100%">
+              <el-option v-for="s in stations" :key="s.id" :label="s.name" :value="s.name" />
+            </el-select>
+          </el-form-item>
+          <el-button
+            type="primary"
+            size="large"
+            class="login-submit"
+            :loading="registering"
+            @click="submitRegister"
+          >
+            Create account
+          </el-button>
+        </el-form>
+        <p class="register-note">The station must match an existing warehouse; it decides which orders you can see.</p>
+      </template>
     </section>
 
-    <p class="login-foot">Accounts are created via /api/register/RiderRegister or /api/register/CourierRegister</p>
+    <p class="login-foot">
+      Accounts can also be created with POST /api/register/RiderRegister or /api/register/CourierRegister
+    </p>
   </div>
 </template>
 
@@ -174,6 +306,34 @@ async function submit() {
   border-radius: 20px;
   box-shadow: 0 16px 40px rgba(31, 41, 55, 0.14);
   padding: 18px 20px 16px;
+}
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: #f1f4f9;
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 16px;
+}
+
+.mode-switch__item {
+  border: 0;
+  background: transparent;
+  border-radius: 9px;
+  padding: 8px 0;
+  font-size: 14px;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mode-switch__item--active {
+  background: #fff;
+  color: var(--brand);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(31, 41, 55, 0.08);
 }
 
 .role-switch {
@@ -252,6 +412,13 @@ async function submit() {
   border-color: var(--brand);
   color: var(--brand);
   background: rgba(47, 111, 237, 0.06);
+}
+
+.register-note {
+  margin: 12px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
 .login-foot {

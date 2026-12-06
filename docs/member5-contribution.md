@@ -10,17 +10,18 @@
 | 跑腿单闭环：接单 → 取货 → 4 位核销码送达 | `src/views/ErrandHallView.vue`、`ErrandMineView.vue` | 完成 |
 | 物流末端：待取件/待送货大厅、我的任务 | `src/views/HallView.vue`、`TasksView.vue` | 完成 |
 | 全局 HTTP 拦截器（注入 JWT、统一错误、401 登出） | `src/api/http.ts` | 完成 |
-| 双身份登录与角色路由守卫 | `src/views/LoginView.vue`、`src/router/index.ts` | 完成 |
+| 双身份登录、注册与角色路由守卫 | `src/views/LoginView.vue`、`src/api/accounts.ts`、`src/router/index.ts` | 完成 |
 | 11 态订单映射与按钮可用性 | `src/utils/status.ts` | 完成 |
 | 离线演示模式（无后端可点完整流程） | `src/mock/adapter.ts` | 完成 |
 | 完整建库脚本（合并版） | `db/schema.sql`、`db/seed.sql` | 完成 |
 | 接口契约文档 | `docs/api-contract.md` | 完成 |
 | 后端问题复核 | `docs/backend-issues.md` | 完成 |
-| E2E 自动化用例 | `frontend-courier/e2e/` | 5 条全部通过 |
+| E2E 自动化用例 | `frontend-courier/e2e/` | 7 条全部通过 |
 
 ## 二、关键设计
 
 1. **双身份一个 App**：登录页切换「跑腿骑手（RIDER）」/「末端跑腿员（COURIER）」，
+   注册页用同一个下拉框选择两种身份之一，并选择所属站点；
    路由守卫按角色隔离两套页面，避免用户用错入口。
 2. **核销码闭环**：跑腿单一律由骑手输入 4 位码才能置为 `DELIVERED`，
    错误码返回 400 且订单保持「配送中」；前端用独立弹窗承接，失败不关闭弹窗。
@@ -35,7 +36,7 @@
 |---|---|
 | 类型检查 `npm run typecheck` | 通过 |
 | 生产构建 `npm run build` | 通过（wasm rollup） |
-| E2E | 5 passed：物流取件、物流送达、跑腿核销、错误核销码、错误密码 |
+| E2E | 7 passed：物流取件、物流送达、跑腿核销、错误核销码、错误密码、注册成功、重复手机号 |
 | 跑腿全链路 | `ERRAND_PENDING → ERRAND_ACCEPTED → ERRAND_IN_TRANSIT → DELIVERED`，`order_status_log` 4 条 |
 | 团队库兼容 | 在成员1 的 `teamwork` 库（500 单种子 + 1475 条日志）上全部通过；`db/smoke_workflows.py` 亦通过 |
 | 物流全链路 | 9 条状态日志，`3-1-4` 两跳到达终端 |
