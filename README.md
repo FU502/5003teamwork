@@ -54,6 +54,8 @@
 
 ### 1. 建库并导入演示数据
 
+以下命令在仓库根目录执行（`db/init.sql` 通过相对路径引入其他脚本）。
+
 ```bash
 mysql -u root -p -e "CREATE DATABASE teamwork CHARACTER SET utf8mb4"
 mysql --default-character-set=utf8mb4 -u root -p teamwork < db/init.sql

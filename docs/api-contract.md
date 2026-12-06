@@ -1,23 +1,22 @@
 # 接口契约
 
-> 本文描述当前接口的路径、字段与行为。
-> 本文档描述当前接口的行为，与 `ORDER_WORKFLOW.md`、`sql/order-workflow.sql` 保持一致。
+> 本文描述当前接口的路径、字段与行为，与 `ORDER_WORKFLOW.md`、`sql/order-workflow.sql` 保持一致。
 
 - **Base URL**：`http://localhost:8080`
 - **数据格式**：`application/json`
 - **鉴权**：`Authorization: Bearer <token>`
 - **错误格式**：`{"code": 400, "data": null, "message": "中文提示"}`
 
-## 0. 鉴权矩阵（重要变化）
+## 0. 鉴权矩阵
 
-JWT 现在同时携带账号 ID 与角色：`sub` = 账号 id，`role` = `USER` / `RIDER` / `COURIER`。
-**token 同时携带账号 ID 与角色，账号切换后需重新登录。**
+JWT 携带账号 ID 与角色：`sub` = 账号 id，`role` = `USER` / `RIDER` / `COURIER`。
+账号切换后需重新登录。
 
 | 路径 | 要求 |
 |---|---|
 | `/api/login/**`、`/api/register/**`、`/error` | 公开 |
 | `GET /api/warehouse/getWarehouse` | 公开（站点下拉用） |
-| `/api/Manager/**` | `denyAll`（仓库写接口暂时关闭，开发仓库用 `db/generate_seed.py` 导入） |
+| `/api/Manager/**` | `denyAll`（仓库写接口默认关闭，站点由 `db/generate_seed.py` 导入） |
 | `/api/courier/**` | `ROLE_COURIER`，且路径里的 `courierId` 必须等于 token 账号 |
 | `/api/orders/**` | 任意已登录账号，具体角色在 Controller 内校验 |
 
@@ -102,7 +101,8 @@ JWT 现在同时携带账号 ID 与角色：`sub` = 账号 id，`role` = `USER` 
 | PUT | `/api/courier/task/{taskId}/complete-delivery` | 完成送达 → `DELIVERED` |
 | GET | `/api/courier/{courierId}/tasks` | 我的进行中任务（仅 `DISPATCHED`） |
 
-所有接口都要求 `ROLE_COURIER`，且 `courierId` 必须等于 token 里的账号 id（否则 403）。
+所有接口都要求 `ROLE_COURIER`；带 `courierId` 的接口要求它与 token 账号一致（否则 403），
+`task` 接口则校验任务归属。
 `take-*` / `complete-*` 返回对象或中文字符串，前端按文本兜底。
 
 ## 6. 状态机
@@ -127,7 +127,7 @@ ERRAND_PENDING ──claim──▶ ERRAND_ACCEPTED ──pickup──▶ ERRAND
 
 ### 数据库约束
 
-`sql/order-workflow.sql`（或本项目 `db/schema.sql`）里的两个触发器会：
+`sql/order-workflow.sql`（由 `db/init.sql` 引入）里的两个触发器会：
 1. 校验初始状态（物流必须是 `WAITING_PICKUP_COURIER`、跑腿必须是 `ERRAND_PENDING`）；
 2. 校验每一次状态跳转是否合法，非法跳转直接 `SIGNAL SQLSTATE '45000'`；
 3. 把 `from_status / to_status / changed_at` 写入 `order_status_log`。

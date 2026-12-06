@@ -12,8 +12,8 @@ JWT 中携带账号 ID（`sub`）与角色（`role`），请求通过 `Authoriza
 | `RIDER` | 跑腿单的接单 / 取货 / 核销；干线接力：可接订单、批量接单、确认交接 |
 | `COURIER` | 物流末端的待取件 / 待送货、完成取件、确认送达 |
 
-接口按角色收紧：`/api/courier/**` 需要 `COURIER`，`/api/orders/**` 需要登录，
-Controller 内再校验账号归属，跨账号操作返回 `403`。
+接口按角色收紧：`/api/courier/**` 需要 `COURIER`，`/api/orders/**` 需要登录；
+Controller 再校验账号归属，`courierId` 与 token 不符返回 `403`，访问他人订单按不存在处理（`404`）。
 
 登录失败返回 `401`；手机号重复或状态冲突返回 `409`；参数与业务校验返回 `400`。
 错误响应统一为 `{"code": ..., "data": null, "message": "..."}`。
@@ -48,7 +48,7 @@ ERRAND_PENDING → ERRAND_ACCEPTED → ERRAND_IN_TRANSIT → DELIVERED
 
 ## 4. 状态审计
 
-数据库通过两个触发器校验订单状态：
+数据库通过两个触发器（`sql/order-workflow.sql`）校验订单状态：
 
 1. 初始状态必须符合业务类型（物流 `WAITING_PICKUP_COURIER`、跑腿 `ERRAND_PENDING`）；
 2. 后续跳转必须落在允许的状态迁移内，否则直接拒绝；
