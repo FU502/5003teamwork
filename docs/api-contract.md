@@ -1,7 +1,7 @@
-# 接口契约（以 `main` 代码为准，2026-12-05 更新）
+# 接口契约
 
-> 本文逐行核对 `controller/`、`entity/`、`service/` 后写成，不是转抄聊天记录。
-> 成员2 的 `ORDER_WORKFLOW.md` 与 `sql/order-workflow.sql` 已合并进 main，本文与其一致。
+> 本文描述当前接口的路径、字段与行为。
+> 本文档描述当前接口的行为，与 `ORDER_WORKFLOW.md`、`sql/order-workflow.sql` 保持一致。
 
 - **Base URL**：`http://localhost:8080`
 - **数据格式**：`application/json`
@@ -11,7 +11,7 @@
 ## 0. 鉴权矩阵（重要变化）
 
 JWT 现在同时携带账号 ID 与角色：`sub` = 账号 id，`role` = `USER` / `RIDER` / `COURIER`。
-**旧 token 全部失效，升级后必须重新登录一次。**
+**token 同时携带账号 ID 与角色，账号切换后需重新登录。**
 
 | 路径 | 要求 |
 |---|---|
@@ -71,12 +71,12 @@ JWT 现在同时携带账号 ID 与角色：`sub` = 账号 id，`role` = `USER` 
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/orders/rider/{riderId}/available?destWarehouseName=站点名` | 本站点到目的站的可接订单（**新接口，接单大厅终于有了**） |
+| GET | `/api/orders/rider/{riderId}/available?destWarehouseName=下一站名` | 本站点发往下一站的可接订单 |
 | POST | `/api/orders/dispatch-batch?riderId={id}` | body 为订单 id 数组；同起点同终点；行锁 + 忙闲校验 |
 | GET | `/api/orders/rider/{riderId}/current-dispatch` | 当前未完成行程 |
 | PUT | `/api/orders/dispatch/{dispatchId}/deliver` | 完成本段 |
 
-`nextPosition` 的赋值已修复：`A→B→C` 送完 `A→B` 后是「当前位置 B、下一站 C」，两跳订单不再需要多送一趟。到终点后进入 `WAITING_DELIVERY_COURIER`。
+`nextPosition` 按剩余路线推进：`A→B→C` 送完 `A→B` 后为「当前位置 B、下一站 C」，两跳订单一次交接即可。到终点后进入 `WAITING_DELIVERY_COURIER`。
 
 ## 4. 跑腿单（RIDER 直接接单）
 
