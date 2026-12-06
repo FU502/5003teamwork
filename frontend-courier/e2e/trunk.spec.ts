@@ -3,7 +3,7 @@ import { prepareTrunkOrder, TEST_PASSWORD } from './helpers'
 import { settle } from './ui'
 
 test('trunk rider batches an order and confirms the station handover', async ({ page }) => {
-  const { orderId, phone, nextStation } = await prepareTrunkOrder()
+  const { orderId, phone, nextStation, finalStation } = await prepareTrunkOrder()
 
   await page.goto('/login')
   // rider mode is the default tab
@@ -40,4 +40,9 @@ test('trunk rider batches an order and confirms the station handover', async ({ 
   await expect(page.locator('.trip-card')).toHaveCount(0)
   await settle(page)
   await page.screenshot({ path: 'e2e/__screenshots__/13-trunk-delivered.png', fullPage: true })
+
+  // the rider has moved to the next station and can take the following leg
+  await page.locator('.el-select').first().click()
+  await page.locator('.el-select-dropdown__item', { hasText: finalStation }).first().click()
+  await expect(page.locator('.trunk-row', { hasText: `#${orderId}` })).toBeVisible()
 })

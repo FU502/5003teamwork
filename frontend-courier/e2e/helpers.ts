@@ -260,6 +260,8 @@ export interface PreparedTrunk {
   phone: string
   /** Immediate next station of the order (the trunk API matches nextPosition). */
   nextStation: string
+  /** Final delivery station of the order. */
+  finalStation: string
 }
 
 /**
@@ -287,5 +289,5 @@ export async function prepareTrunkOrder(): Promise<PreparedTrunk> {
   const nextStation = current.nextPosition
     ? stationById(all, current.nextPosition).name
     : order.deliveryAddress
-  return { orderId: order.id, phone: rider.phone, nextStation }
+  return { orderId: order.id, phone: rider.phone, nextStation, finalStation: order.deliveryAddress }
 }

@@ -16,7 +16,8 @@ async function load() {
   if (!courierId) return
   loading.value = true
   try {
-    tasks.value = await fetchMyTasks(courierId)
+    const list = await fetchMyTasks(courierId)
+    tasks.value = list.sort((a, b) => b.id - a.id)
   } catch {
     // interceptor already reported the failure
   } finally {

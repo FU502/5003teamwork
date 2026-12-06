@@ -49,7 +49,8 @@ async function loadAvailable() {
   if (!auth.accountId || !destination.value) return
   loading.value = true
   try {
-    available.value = await availableTrunkOrders(auth.accountId, destination.value)
+    const list = await availableTrunkOrders(auth.accountId, destination.value)
+    available.value = list.sort((a, b) => b.id - a.id)
     selected.value = []
   } catch {
     // interceptor already reported the failure
@@ -133,7 +134,9 @@ async function onDeliver() {
   try {
     await deliverDispatch(trip.value.id)
     ElMessage.success('Segment completed, orders handed over')
-    await Promise.all([loadTrip(), loadAvailable()])
+    await loadTrip()
+    // the rider now stands at the next station, so re-detect the route
+    await pickInitialDestination()
   } catch {
     // interceptor already reported the failure
   } finally {
@@ -164,7 +167,8 @@ onUnmounted(() => {
     </div>
     <p class="hint">
       You only carry the parcel from your station to the next one. Choose the next station, batch the orders that
-      share that route, then confirm delivery on arrival.
+      share that route, then confirm delivery on arrival. Your station updates after each trip, and this page
+      re-detects it automatically.
     </p>
 
     <!-- current trip -->
@@ -213,7 +217,7 @@ onUnmounted(() => {
     <!-- available orders -->
     <div v-if="available.length === 0" class="empty">
       <div class="empty__icon">🚚</div>
-      No orders from your station to {{ destination || 'this station' }}.
+      No orders from your station to {{ destination || 'this station' }}. Your station updates after each trip.
     </div>
     <div v-else class="stack">
       <article

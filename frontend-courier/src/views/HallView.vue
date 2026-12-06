@@ -24,8 +24,9 @@ async function load() {
       fetchPendingPickup(courierId),
       fetchPendingDelivery(courierId),
     ])
-    pickupOrders.value = pickup
-    deliveryOrders.value = delivery
+    // newest first, matching the errand hall
+    pickupOrders.value = pickup.sort((a, b) => b.id - a.id)
+    deliveryOrders.value = delivery.sort((a, b) => b.id - a.id)
   } catch {
     // interceptor already reported the failure
   } finally {
