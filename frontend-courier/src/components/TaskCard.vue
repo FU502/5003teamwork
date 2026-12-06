@@ -20,25 +20,25 @@ const isPickup = computed(() => props.task.taskType === 'PICKUP_FROM_HOME')
         <el-tag size="small" :type="isPickup ? 'warning' : 'success'" effect="light" round>
           {{ taskTypeLabel(task.taskType) }}
         </el-tag>
-        <span class="task-card__order">订单 #{{ task.orderId }}</span>
+        <span class="task-card__order">Order #{{ task.orderId }}</span>
       </div>
-      <span class="task-card__status">进行中</span>
+      <span class="task-card__status">In progress</span>
     </header>
 
     <div class="task-card__route">
       <div class="task-card__point">
-        <span class="task-card__label">起点</span>
+        <span class="task-card__label">From</span>
         <span class="task-card__value">{{ task.fromAddress || '--' }}</span>
       </div>
       <el-icon class="task-card__arrow"><Right /></el-icon>
       <div class="task-card__point">
-        <span class="task-card__label">终点</span>
+        <span class="task-card__label">To</span>
         <span class="task-card__value">{{ task.toAddress || '--' }}</span>
       </div>
     </div>
 
     <footer class="task-card__foot">
-      <span class="task-card__time">接单于 {{ formatTime(task.createdAt) }}</span>
+      <span class="task-card__time">Accepted at {{ formatTime(task.createdAt) }}</span>
       <el-button type="primary" size="small" :loading="loading" @click="$emit('complete')">
         {{ taskActionLabel(task.taskType) }}
       </el-button>

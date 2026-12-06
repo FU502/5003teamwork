@@ -29,9 +29,9 @@ async function load() {
 async function onClaim(order: DeliveryOrder) {
   try {
     await ElMessageBox.confirm(
-      `确认接下跑腿单 #${order.id}？接单后请尽快联系用户取件。`,
-      '确认接单',
-      { confirmButtonText: '确认接单', cancelButtonText: '再看看', type: 'info' },
+      `Accept errand #${order.id}? Please contact the customer for pickup.`,
+      'Confirm order',
+      { confirmButtonText: 'Accept', cancelButtonText: 'Not now', type: 'info' },
     )
   } catch {
     return
@@ -40,7 +40,7 @@ async function onClaim(order: DeliveryOrder) {
   claimingId.value = order.id
   try {
     await claimErrand(order.id)
-    ElMessage.success('接单成功，去「我的跑腿单」完成取货')
+    ElMessage.success('Errand accepted. Complete pickup in My Errands.')
     await load()
     router.push('/errands/mine')
   } catch {
@@ -56,17 +56,17 @@ onMounted(load)
 <template>
   <section>
     <div class="section-title">
-      <h2>跑腿大厅</h2>
+      <h2>Errand Hall</h2>
       <el-button text :loading="loading" @click="load">
         <el-icon><Refresh /></el-icon>
-        刷新
+        Refresh
       </el-button>
     </div>
-    <p class="hint">帮买 / 帮送 / 帮取三类跑腿单，接单后可在「我的跑腿单」确认取货并核销送达。</p>
+    <p class="hint">Buy / Send / Collect errands. Accept one, then pick up and verify delivery in My Errands.</p>
 
     <div v-if="orders.length === 0" class="empty">
       <div class="empty__icon">🛵</div>
-      暂无待接跑腿单，稍后刷新看看
+      No errands available. Refresh to check again.
     </div>
     <div v-else class="stack">
       <ErrandCard
@@ -78,6 +78,6 @@ onMounted(load)
       />
     </div>
 
-    <p v-if="hasMore" class="hint" style="text-align: center">还有更多订单，请稍后刷新</p>
+    <p v-if="hasMore" class="hint" style="text-align: center">More errands available. Refresh later.</p>
   </section>
 </template>

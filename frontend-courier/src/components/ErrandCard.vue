@@ -30,7 +30,7 @@ const canDeliver = computed(() => props.order.status === 'ERRAND_IN_TRANSIT')
       <div class="errand-card__row">
         <span class="errand-card__dot errand-card__dot--start" />
         <div>
-          <p class="errand-card__label">取件</p>
+          <p class="errand-card__label">Pickup</p>
           <p class="errand-card__address">{{ order.pickupRealAddress || '--' }}</p>
         </div>
       </div>
@@ -38,7 +38,7 @@ const canDeliver = computed(() => props.order.status === 'ERRAND_IN_TRANSIT')
       <div class="errand-card__row">
         <span class="errand-card__dot errand-card__dot--end" />
         <div>
-          <p class="errand-card__label">送达</p>
+          <p class="errand-card__label">Delivery</p>
           <p class="errand-card__address">{{ order.deliveryRealAddress || '--' }}</p>
         </div>
       </div>
@@ -46,16 +46,16 @@ const canDeliver = computed(() => props.order.status === 'ERRAND_IN_TRANSIT')
 
     <ul class="errand-card__meta">
       <li v-if="order.itemDesc">{{ order.itemDesc }}</li>
-      <li v-if="order.pickupCode" class="note">备注：{{ order.pickupCode }}</li>
+      <li v-if="order.pickupCode" class="note">Note: {{ order.pickupCode }}</li>
       <li v-if="order.expectedFee != null">HK$ {{ Number(order.expectedFee).toFixed(2) }}</li>
     </ul>
 
     <footer class="errand-card__foot">
       <span class="errand-card__time">{{ formatTime(order.createdAt) }}</span>
       <div v-if="showActions" class="errand-card__actions">
-        <el-button v-if="isAvailable" type="primary" size="small" @click="$emit('claim')">接单</el-button>
-        <el-button v-if="canPickup" type="primary" size="small" @click="$emit('pickup')">确认取货</el-button>
-        <el-button v-if="canDeliver" type="success" size="small" @click="$emit('deliver')">核销送达</el-button>
+        <el-button v-if="isAvailable" type="primary" size="small" @click="$emit('claim')">Accept</el-button>
+        <el-button v-if="canPickup" type="primary" size="small" @click="$emit('pickup')">Confirm pickup</el-button>
+        <el-button v-if="canDeliver" type="success" size="small" @click="$emit('deliver')">Verify &amp; deliver</el-button>
       </div>
     </footer>
   </article>

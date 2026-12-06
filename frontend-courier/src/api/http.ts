@@ -16,32 +16,53 @@ http.interceptors.request.use((config) => {
   return config
 })
 
+// The backend speaks Chinese; the rider UI is English. Translate the messages
+// the rider can realistically trigger, keep the rest as-is for debugging.
+const BACKEND_MESSAGES: Record<string, string> = {
+  '手机号或密码错误': 'Invalid phone number or password',
+  '核销码错误': 'Invalid verification code',
+  '订单不存在': 'Order not found',
+  '骑手不存在': 'Rider not found',
+  '快递员不存在': 'Courier not found',
+  '任务不存在': 'Task not found',
+  '您当前忙碌，无法接新单': 'You are busy and cannot take a new order',
+  '骑手当前忙碌，无法接新单': 'Rider is busy and cannot take a new order',
+  '该订单当前不可取件': 'This order cannot be picked up right now',
+  '该订单当前不可配送': 'This order cannot be delivered right now',
+  '订单当前状态不允许该操作': 'This action is not allowed in the current order status',
+  '该任务已完成，请勿重复操作': 'This task is already completed',
+  '该订单不在您所属站点的服务范围内': 'This order is outside your station area',
+  '只能操作自己的账号': 'You can only operate your own account',
+  '当前账号角色不能执行该操作': 'Your role cannot perform this action',
+}
+
+function translate(message: string): string {
+  return BACKEND_MESSAGES[message] ?? message
+}
+
 let redirectingToLogin = false
 
-// Single place for error translation: the backend returns {code, data, message}
-// with 400 for validation errors, 401 for bad credentials / expired token,
-// 403 for role violations and 409 for state conflicts.
 http.interceptors.response.use(
   (response) => response.data,
   (error: AxiosError<ApiErrorBody>) => {
     const status = error.response?.status
-    const message = error.response?.data?.message || error.message || '请求失败'
+    const raw = error.response?.data?.message || error.message || 'Request failed'
+    const message = translate(raw)
     const isLoginRequest = Boolean(error.config?.url?.includes('/api/login/'))
 
     if (status === 401 && !isLoginRequest) {
       clearAuth()
       if (!redirectingToLogin) {
         redirectingToLogin = true
-        ElMessage.error('登录已失效，请重新登录')
+        ElMessage.error('Session expired, please sign in again')
         window.setTimeout(() => {
           window.location.href = '/login'
         }, 300)
       }
     } else if (status === 400 || status === 401 || status === 403 || status === 409) {
-      // login failures (401) and business conflicts keep the backend wording
       ElMessage.error(message)
     } else {
-      ElMessage.error(`服务异常：${message}`)
+      ElMessage.error(`Service error: ${message}`)
     }
 
     return Promise.reject(new Error(message))

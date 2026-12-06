@@ -36,11 +36,11 @@ async function load() {
 async function onTake(order: DeliveryOrder, mode: 'pickup' | 'delivery') {
   const courierId = auth.accountId
   if (!courierId) return
-  const action = mode === 'pickup' ? '接取件单' : '接送货单'
+  const action = mode === 'pickup' ? 'Take pickup order' : 'Take delivery order'
   try {
-    await ElMessageBox.confirm(`确认${action}：订单 #${order.id}？接单后该订单会进入「我的任务」。`, '确认接单', {
-      confirmButtonText: '确认接单',
-      cancelButtonText: '再看看',
+    await ElMessageBox.confirm(`Confirm ${action.toLowerCase()}: order #${order.id}? It will move to My Tasks.`, 'Confirm order', {
+      confirmButtonText: 'Take',
+      cancelButtonText: 'Not now',
       type: 'info',
     })
   } catch {
@@ -54,7 +54,7 @@ async function onTake(order: DeliveryOrder, mode: 'pickup' | 'delivery') {
     } else {
       await takeDelivery(courierId, order.id)
     }
-    ElMessage.success('接单成功')
+    ElMessage.success('Order accepted')
     await load()
     router.push('/tasks')
   } catch {
@@ -70,20 +70,20 @@ onMounted(load)
 <template>
   <section>
     <div class="section-title">
-      <h2>接单大厅</h2>
+      <h2>Logistics Hall</h2>
       <el-button text :loading="loading" @click="load">
         <el-icon><Refresh /></el-icon>
-        刷新
+        Refresh
       </el-button>
     </div>
-    <p class="hint">大厅只展示「属于我所属站点」的订单：待取件是客户家 → 站点，待送货是站点 → 客户家。</p>
+    <p class="hint">Only orders from your station are listed. Pickup = customer → station, Delivery = station → customer.</p>
 
     <el-tabs v-model="activeTab" class="hall-tabs">
       <el-tab-pane name="pickup">
-        <template #label>待取件 · {{ pickupOrders.length }}</template>
+        <template #label>Pickup · {{ pickupOrders.length }}</template>
         <div v-if="pickupOrders.length === 0" class="empty">
           <div class="empty__icon">📦</div>
-          暂无待取件订单，稍后刷新看看
+          No pickup orders yet. Refresh to check again.
         </div>
         <div v-else class="stack">
           <OrderCard
@@ -98,10 +98,10 @@ onMounted(load)
       </el-tab-pane>
 
       <el-tab-pane name="delivery">
-        <template #label>待送货 · {{ deliveryOrders.length }}</template>
+        <template #label>Delivery · {{ deliveryOrders.length }}</template>
         <div v-if="deliveryOrders.length === 0" class="empty">
           <div class="empty__icon">🏠</div>
-          暂无待送货订单，稍后刷新看看
+          No delivery orders yet. Refresh to check again.
         </div>
         <div v-else class="stack">
           <OrderCard

@@ -17,12 +17,12 @@ const loading = ref(false)
 // Accounts created by db/generate_seed.py (see db/README.md)
 const demoAccounts: Record<Mode, Array<{ label: string; phone: string }>> = {
   rider: [
-    { label: '干线骑手 Demo North', phone: '19001000001' },
-    { label: '干线骑手 Demo Hub', phone: '19001000002' },
+    { label: 'Rider · Demo North', phone: '19001000001' },
+    { label: 'Rider · Demo Hub', phone: '19001000003' },
   ],
   courier: [
-    { label: '末端快递员 Demo North', phone: '19002000002' },
-    { label: '末端快递员 Demo South', phone: '19002000001' },
+    { label: 'Courier · Demo North', phone: '19002000002' },
+    { label: 'Courier · Demo South', phone: '19002000003' },
   ],
 }
 
@@ -39,7 +39,7 @@ function useDemo(phone: string) {
 
 async function submit() {
   if (!form.phone || !form.password) {
-    ElMessage.warning('请输入手机号和密码')
+    ElMessage.warning('Please enter phone number and password')
     return
   }
   loading.value = true
@@ -53,7 +53,7 @@ async function submit() {
       accountId: res.UserID,
       phone: form.phone,
     })
-    ElMessage.success('登录成功')
+    ElMessage.success('Signed in')
     const fallback = mode.value === 'rider' ? '/errands' : '/hall'
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : fallback
     router.replace(redirect)
@@ -68,9 +68,9 @@ async function submit() {
 <template>
   <div class="login-page">
     <div class="login-brand">
-      <p class="login-brand__eyebrow">SDSC5003 · 同城接力物流调度平台</p>
-      <h1 class="login-brand__title">骑手端</h1>
-      <p class="login-brand__desc">跑腿接单 · 核销送达 · 末端配送</p>
+      <p class="login-brand__eyebrow">SDSC5003 · Relay Logistics Platform</p>
+      <h1 class="login-brand__title">Rider Portal</h1>
+      <p class="login-brand__desc">Errands · Verification · Last-mile delivery</p>
     </div>
 
     <section class="login-card">
@@ -80,40 +80,40 @@ async function submit() {
           :class="{ 'role-switch__item--active': mode === 'rider' }"
           @click="switchMode('rider')"
         >
-          跑腿骑手
-          <small>帮买 / 帮送 / 帮取</small>
+          Errand Rider
+          <small>Buy / Send / Collect</small>
         </button>
         <button
           class="role-switch__item"
           :class="{ 'role-switch__item--active': mode === 'courier' }"
           @click="switchMode('courier')"
         >
-          末端跑腿员
-          <small>物流最后一段</small>
+          Last-mile Courier
+          <small>Logistics final leg</small>
         </button>
       </div>
 
       <el-form label-position="top" @submit.prevent="submit">
-        <el-form-item label="手机号">
-          <el-input v-model="form.phone" placeholder="请输入注册手机号" clearable size="large" />
+        <el-form-item label="Phone number">
+          <el-input v-model="form.phone" placeholder="Registered phone number" clearable size="large" />
         </el-form-item>
-        <el-form-item label="密码">
+        <el-form-item label="Password">
           <el-input
             v-model="form.password"
             type="password"
-            placeholder="请输入密码"
+            placeholder="Password"
             show-password
             size="large"
             @keyup.enter="submit"
           />
         </el-form-item>
         <el-button type="primary" size="large" class="login-submit" :loading="loading" @click="submit">
-          登录
+          Sign in
         </el-button>
       </el-form>
 
       <div class="login-demo">
-        <p class="login-demo__title">演示账号（密码均为 123456）</p>
+        <p class="login-demo__title">Demo accounts (password: Demo5003!)</p>
         <div class="login-demo__list">
           <button
             v-for="item in demoAccounts[mode]"
@@ -127,7 +127,7 @@ async function submit() {
       </div>
     </section>
 
-    <p class="login-foot">账号由后台通过 /api/register/RiderRegister 或 /api/register/CourierRegister 创建</p>
+    <p class="login-foot">Accounts are created via /api/register/RiderRegister or /api/register/CourierRegister</p>
   </div>
 </template>
 

@@ -13,6 +13,7 @@
         .order-body p { margin: 5px 0; font-size: 14px; color: #555; }
         .status { color: #e6a23c; font-weight: bold; }
         .status.delivered { color: #67c23a; }
+        .verify-code { color: #d4380d; font-weight: 700; letter-spacing: 2px; }
         .loading { text-align: center; color: #999; }
     </style>
 </head>
@@ -71,6 +72,26 @@
             }
 
             // Render order list
+            // Errand orders expose a 4-digit verification code only through the
+            // order detail endpoint; fetch it for the ordering user.
+            const errandCodes = {};
+            await Promise.all(
+                orders
+                    .filter(order => order.businessType === '1')
+                    .map(async (order) => {
+                        try {
+                            const detailRes = await fetch(`${BASE_URL}/api/orders/${order.id}`, {
+                                headers: { 'Authorization': 'Bearer ' + token }
+                            });
+                            if (!detailRes.ok) return;
+                            const detail = await detailRes.json();
+                            if (detail.verifyCode) errandCodes[order.id] = detail.verifyCode;
+                        } catch (_) {
+                            // the code is optional for display
+                        }
+                    })
+            );
+
             let html = '';
             orders.forEach(order => {
                 const isDelivered = order.status === 'DELIVERED';
@@ -88,6 +109,7 @@
                             <p><strong>Delivery:</strong> ${order.deliveryRealAddress || order.deliveryAddress}</p>
                             <p><strong>Item:</strong> ${order.itemDesc || 'Not specified'}</p>
                             ${order.expectedFee ? `<p><strong>Estimated Fee:</strong> HK$ ${order.expectedFee}</p>` : ''}
+                            ${errandCodes[order.id] ? `<p><strong>Verify Code:</strong> <span class="verify-code">${errandCodes[order.id]}</span></p>` : ''}
                             <p style="font-size:12px;color:#999;margin-top:10px;">Created at: ${order.createdAt ? order.createdAt.replace('T', ' ') : 'Unknown'}</p>
                         </div>
                     </div>

@@ -12,10 +12,10 @@ const props = defineProps<{
 
 defineEmits<{ (e: 'take'): void }>()
 
-// pickup  : 客户家 -> 归属站点
-// delivery: 目的站点 -> 客户家
-const fromLabel = computed(() => (props.mode === 'pickup' ? '上门取件' : '站点出发'))
-const toLabel = computed(() => (props.mode === 'pickup' ? '送达站点' : '送货到家'))
+// pickup  : customer address -> station
+// delivery: station -> customer address
+const fromLabel = computed(() => (props.mode === 'pickup' ? 'Pickup' : 'From station'))
+const toLabel = computed(() => (props.mode === 'pickup' ? 'Deliver to station' : 'Deliver to customer'))
 const fromAddress = computed(() =>
   props.mode === 'pickup' ? props.order.pickupRealAddress || props.order.pickupAddress : props.order.deliveryAddress,
 )
@@ -55,7 +55,7 @@ const toAddress = computed(() =>
     </div>
 
     <ul class="order-card__meta">
-      <li>{{ order.itemDesc || '未填写物品' }}</li>
+      <li>{{ order.itemDesc || 'No item description' }}</li>
       <li v-if="order.weightKg">{{ order.weightKg }} kg</li>
       <li v-if="order.expectedFee !== null && order.expectedFee !== undefined" class="fee">
         {{ formatMoney(order.expectedFee) }}
@@ -65,7 +65,7 @@ const toAddress = computed(() =>
     <footer class="order-card__foot">
       <span class="order-card__time">{{ formatTime(order.createdAt) }}</span>
       <el-button type="primary" size="small" :loading="loading" @click="$emit('take')">
-        {{ mode === 'pickup' ? '接取件单' : '接送货单' }}
+        {{ mode === 'pickup' ? 'Take pickup order' : 'Take delivery order' }}
       </el-button>
     </footer>
   </article>

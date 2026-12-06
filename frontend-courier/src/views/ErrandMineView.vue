@@ -28,9 +28,9 @@ async function load() {
 
 async function onPickup(order: DeliveryOrder) {
   try {
-    await ElMessageBox.confirm(`确认已取到订单 #${order.id} 的物品？`, '确认取货', {
-      confirmButtonText: '确认取货',
-      cancelButtonText: '取消',
+    await ElMessageBox.confirm(`Confirm you picked up order #${order.id}?`, 'Confirm pickup', {
+      confirmButtonText: 'Confirm pickup',
+      cancelButtonText: 'Cancel',
       type: 'info',
     })
   } catch {
@@ -39,7 +39,7 @@ async function onPickup(order: DeliveryOrder) {
   actingId.value = order.id
   try {
     await pickupErrand(order.id)
-    ElMessage.success('已确认取货，请尽快送达')
+    ElMessage.success('Pickup confirmed. Deliver as soon as possible.')
     await load()
   } catch {
     // interceptor already reported the failure
@@ -57,17 +57,17 @@ function openDeliver(order: DeliveryOrder) {
 async function confirmsDeliver() {
   if (!activeOrder.value) return
   if (!/^\d{4}$/.test(code.value)) {
-    ElMessage.warning('请输入 4 位数字核销码')
+    ElMessage.warning('Please enter the 4-digit verification code')
     return
   }
   submitting.value = true
   try {
     await deliverErrand(activeOrder.value.id, code.value)
-    ElMessage.success('核销成功，订单已送达')
+    ElMessage.success('Verified. Order delivered.')
     dialogVisible.value = false
     await load()
   } catch {
-    // 400 with 「核销码错误」 is surfaced by the interceptor
+    // invalid code is surfaced by the interceptor as "Invalid verification code"
   } finally {
     submitting.value = false
   }
@@ -86,17 +86,17 @@ onUnmounted(() => {
 <template>
   <section>
     <div class="section-title">
-      <h2>我的跑腿单</h2>
+      <h2>My Errands</h2>
       <el-button text :loading="loading" @click="load">
         <el-icon><Refresh /></el-icon>
-        刷新
+        Refresh
       </el-button>
     </div>
-    <p class="hint">送达时需要用户提供 4 位核销码，核销成功订单才变为「已送达」。</p>
+    <p class="hint">Delivery requires the 4-digit code from the customer. The order is completed only after verification.</p>
 
     <div v-if="orders.length === 0" class="empty">
       <div class="empty__icon">📦</div>
-      还没有接过跑腿单，去大厅看看
+      No errands yet. Check the errand hall.
     </div>
     <div v-else class="stack">
       <ErrandCard
@@ -110,8 +110,8 @@ onUnmounted(() => {
       />
     </div>
 
-    <el-dialog v-model="dialogVisible" title="核销送达" width="320px" align-center>
-      <p class="dialog-hint">请输入用户提供的 4 位核销码</p>
+    <el-dialog v-model="dialogVisible" title="Verify delivery" width="320px" align-center>
+      <p class="dialog-hint">Enter the 4-digit code provided by the customer</p>
       <el-input
         v-model="code"
         maxlength="4"
@@ -122,8 +122,8 @@ onUnmounted(() => {
         @keyup.enter="confirmsDeliver"
       />
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="confirmsDeliver">确认送达</el-button>
+        <el-button @click="dialogVisible = false">Cancel</el-button>
+        <el-button type="primary" :loading="submitting" @click="confirmsDeliver">Confirm delivery</el-button>
       </template>
     </el-dialog>
   </section>

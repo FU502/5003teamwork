@@ -7,55 +7,56 @@ interface StatusMeta {
   type: TagType
 }
 
-// The backend uses eight order states; the courier only acts on four of them,
-// but the tag map keeps every value readable in case an order is shown mid-flow.
+// Eight logistics states + three errand states. Labels are English so the
+// rider app matches the customer-facing frontend.
 const ORDER_STATUS: Record<OrderStatus, StatusMeta> = {
-  WAITING_PICKUP_COURIER: { label: '待上门取件', type: 'warning' },
-  PICKING_UP: { label: '取件中', type: 'primary' },
-  PENDING: { label: '待干线接单', type: 'info' },
-  ACCEPTED: { label: '干线运输中', type: 'primary' },
-  WAITING_DELIVERY_COURIER: { label: '待送货到家', type: 'warning' },
-  DELIVERING: { label: '送货中', type: 'primary' },
-  DELIVERED: { label: '已送达', type: 'success' },
-  CANCELLED: { label: '已取消', type: 'danger' },
-  ERRAND_PENDING: { label: '待接单', type: 'warning' },
-  ERRAND_ACCEPTED: { label: '已接单', type: 'primary' },
-  ERRAND_IN_TRANSIT: { label: '配送中', type: 'primary' },
+  WAITING_PICKUP_COURIER: { label: 'Waiting for pickup', type: 'warning' },
+  PICKING_UP: { label: 'Picking up', type: 'primary' },
+  PENDING: { label: 'Waiting for trunk', type: 'info' },
+  ACCEPTED: { label: 'In trunk transit', type: 'primary' },
+  WAITING_DELIVERY_COURIER: { label: 'Waiting for delivery', type: 'warning' },
+  DELIVERING: { label: 'Delivering', type: 'primary' },
+  DELIVERED: { label: 'Delivered', type: 'success' },
+  CANCELLED: { label: 'Cancelled', type: 'danger' },
+  ERRAND_PENDING: { label: 'Pending', type: 'warning' },
+  ERRAND_ACCEPTED: { label: 'Accepted', type: 'primary' },
+  ERRAND_IN_TRANSIT: { label: 'In transit', type: 'primary' },
 }
 
 export function orderStatusMeta(status: string): StatusMeta {
-  return ORDER_STATUS[status as OrderStatus] ?? { label: status || '未知', type: 'info' }
+  return ORDER_STATUS[status as OrderStatus] ?? { label: status || 'Unknown', type: 'info' }
 }
 
 export function businessTypeLabel(type?: string | null): string {
-  if (type === '1' || type === 'ERRAND') return '跑腿'
-  if (type === '0' || type === 'LOGISTICS') return '物流'
-  return '未知'
+  if (type === '1' || type === 'ERRAND') return 'Errand'
+  if (type === '0' || type === 'LOGISTICS') return 'Logistics'
+  return 'Unknown'
 }
 
 export function businessTypeTag(type?: string | null): TagType {
   return type === '1' || type === 'ERRAND' ? 'primary' : 'success'
 }
 
+/** Courier task type: pickup from customer / deliver to customer. */
 export function taskTypeLabel(type: TaskType | string): string {
-  return type === 'PICKUP_FROM_HOME' ? '上门取件' : '送货到家'
+  return type === 'PICKUP_FROM_HOME' ? 'Pickup from customer' : 'Deliver to customer'
 }
 
 export function taskActionLabel(type: TaskType | string): string {
-  return type === 'PICKUP_FROM_HOME' ? '完成取件' : '确认送达'
+  return type === 'PICKUP_FROM_HOME' ? 'Complete pickup' : 'Confirm delivery'
 }
 
-/** buy = 帮买, send = 帮送, collect = 帮取 */
+/** buy = Buy for me, send = Send for me, collect = Collect for me */
 export function errandTypeLabel(type?: string | null): string {
   switch (type) {
     case 'buy':
-      return '帮买'
+      return 'Buy'
     case 'send':
-      return '帮送'
+      return 'Send'
     case 'collect':
-      return '帮取'
+      return 'Collect'
     default:
-      return '跑腿'
+      return 'Errand'
   }
 }
 

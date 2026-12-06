@@ -6,13 +6,13 @@ import { auth, clearAuth } from '@/stores/auth'
 
 const router = useRouter()
 
-const roleLabel = computed(() => (auth.role === 'rider' ? '跑腿骑手' : '末端跑腿员'))
+const roleLabel = computed(() => (auth.role === 'rider' ? 'Errand Rider' : 'Last-mile Courier'))
 
 async function onLogout() {
   try {
-    await ElMessageBox.confirm('确认退出当前账号？', '退出登录', {
-      confirmButtonText: '退出',
-      cancelButtonText: '取消',
+    await ElMessageBox.confirm('Sign out of this account?', 'Sign out', {
+      confirmButtonText: 'Sign out',
+      cancelButtonText: 'Cancel',
       type: 'warning',
     })
   } catch {
@@ -28,14 +28,14 @@ async function onLogout() {
     <header class="app-header">
       <div class="app-header__top">
         <div>
-          <p class="app-header__eyebrow">同城接力 · 跑腿与末端配送</p>
-          <h1 class="app-header__title">{{ roleLabel }}工作台</h1>
+          <p class="app-header__eyebrow">Relay · Errands &amp; Last-mile</p>
+          <h1 class="app-header__title">{{ roleLabel }} Workbench</h1>
         </div>
-        <el-button text @click="onLogout">退出</el-button>
+        <el-button text @click="onLogout">Sign out</el-button>
       </div>
       <div class="app-header__meta">
         <span>{{ auth.phone }}</span>
-        <span>工号 #{{ auth.accountId }}</span>
+        <span>ID #{{ auth.accountId }}</span>
       </div>
     </header>
 
@@ -47,21 +47,21 @@ async function onLogout() {
       <template v-if="auth.role === 'rider'">
         <router-link to="/errands" class="tabbar__item">
           <el-icon><Van /></el-icon>
-          跑腿大厅
+          Errand Hall
         </router-link>
         <router-link to="/errands/mine" class="tabbar__item">
           <el-icon><List /></el-icon>
-          我的跑腿单
+          My Errands
         </router-link>
       </template>
       <template v-else>
         <router-link to="/hall" class="tabbar__item">
           <el-icon><Van /></el-icon>
-          接单大厅
+          Order Hall
         </router-link>
         <router-link to="/tasks" class="tabbar__item">
           <el-icon><List /></el-icon>
-          我的任务
+          My Tasks
         </router-link>
       </template>
     </nav>
